@@ -330,7 +330,7 @@ async function renderPerson() {
     await rpc("nachos_admin_revoke_devices", { p_account: p.user_id, p_device: null }); await reload(); }, "All devices signed out.") }, "Sign out all devices") : null);
 
   const data = (prefs[0] && prefs[0].data) || {};
-  const pf = { subtitleLanguages: (data.subtitleLanguages || ["he", "en"]).join(", "), autoSubtitles: data.autoSubtitles !== false, autoplayNext: data.autoplayNext !== false, maxQuality: data.maxQuality || "best" };
+  const pf = { subtitleLanguages: (data.subtitleLanguages || ["he", "en"]).join(", "), autoSubtitles: data.autoSubtitles !== false, autoplayNext: data.autoplayNext !== false, autoSource: data.autoSource !== false, maxQuality: data.maxQuality || "best" };
   prefBox.append(el("div", { class: "grid2" },
     el("div", {}, el("label", {}, "Subtitle languages, in order (codes)"), el("input", { value: pf.subtitleLanguages, oninput: (e) => (pf.subtitleLanguages = e.target.value) })),
     el("div", {}, el("label", {}, "Best quality to pick automatically"), (() => { const s = el("select", { onchange: (e) => (pf.maxQuality = e.target.value) },
@@ -338,10 +338,11 @@ async function renderPerson() {
     el("div", { class: "row", style: "margin-top:10px" },
       el("label", { class: "row", style: "margin:0" }, el("input", { type: "checkbox", checked: pf.autoSubtitles, style: "width:auto", onchange: (e) => (pf.autoSubtitles = e.target.checked) }), "Choose subtitles automatically"),
       el("label", { class: "row", style: "margin:0" }, el("input", { type: "checkbox", checked: pf.autoplayNext, style: "width:auto", onchange: (e) => (pf.autoplayNext = e.target.checked) }), "Play next episode automatically"),
+      el("label", { class: "row", style: "margin:0" }, el("input", { type: "checkbox", checked: pf.autoSource, style: "width:auto", onchange: (e) => (pf.autoSource = e.target.checked) }), "Play the best source automatically"),
       el("span", { class: "spacer" }),
       el("button", { class: "primary", onclick: () => run(async () => {
         const langs = pf.subtitleLanguages.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z]{2,3}$/.test(x));
-        await rest.update("nachos_preferences", `account_id=eq.${p.user_id}`, { data: { ...data, subtitleLanguages: langs, autoSubtitles: pf.autoSubtitles, autoplayNext: pf.autoplayNext, maxQuality: pf.maxQuality } });
+        await rest.update("nachos_preferences", `account_id=eq.${p.user_id}`, { data: { ...data, subtitleLanguages: langs, autoSubtitles: pf.autoSubtitles, autoplayNext: pf.autoplayNext, autoSource: pf.autoSource, maxQuality: pf.maxQuality } });
       }, "Preferences saved.") }, "Save preferences")));
 }
 
