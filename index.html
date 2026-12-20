@@ -41,6 +41,17 @@
   dialog::backdrop { background:rgba(0,0,0,.6); }
   .note { background:#1d1a10; border:1px solid #4a3d16; color:#f0d79a; border-radius:10px; padding:10px 12px; font-size:13px; margin-top:10px; }
   code { background:#232327; padding:1px 5px; border-radius:5px; }
+  /* Phones and narrow windows: list on top, details below, one column forms, scrollable tables. */
+  @media (max-width: 860px) {
+    #app { grid-template-columns: 1fr; height: auto; padding: 10px; gap: 10px; }
+    #side, #main { overflow: visible; }
+    #side #sideContent { max-height: 40vh; overflow: auto; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .panel { padding: 14px; }
+    #main table { display: block; overflow-x: auto; white-space: nowrap; }
+    button { padding: 10px 14px; }
+    #login { margin: 4vh 12px; }
+  }
 </style>
 </head>
 <body>
@@ -215,7 +226,7 @@ function render() {
       el("input", { placeholder: "Search people", value: filter, oninput: (e) => { filter = e.target.value.toLowerCase(); render(); }, style: "flex:1" }),
       el("button", { class: "primary", onclick: newPerson }, "+ New")));
     for (const p of people.filter((p) => !filter || (p.username + " " + p.display_name).toLowerCase().includes(filter))) {
-      side.append(el("div", { class: "item" + (selected?.user_id === p.user_id ? " on" : ""), onclick: () => { selected = p; render(); } },
+      side.append(el("div", { class: "item" + (selected?.user_id === p.user_id ? " on" : ""), onclick: () => { selected = p; render(); if (innerWidth <= 860) $("main").scrollIntoView({ behavior: "smooth" }); } },
         el("div", {}, el("div", {}, p.display_name || p.username), el("div", { class: "muted small" }, `${p.username} · ${p.devices}/${p.max_devices} devices`)),
         statusBadge(p)));
     }
@@ -225,7 +236,7 @@ function render() {
     side.append(el("div", { class: "row" }, el("span", { class: "muted small" }, "Shared definitions; assign them to people."),
       el("span", { class: "spacer" }), el("button", { class: "primary", onclick: () => editSource(null) }, "+ New")));
     for (const s of sources) {
-      side.append(el("div", { class: "item" + (selectedSource?.id === s.id ? " on" : ""), onclick: () => { selectedSource = s; render(); } },
+      side.append(el("div", { class: "item" + (selectedSource?.id === s.id ? " on" : ""), onclick: () => { selectedSource = s; render(); if (innerWidth <= 860) $("main").scrollIntoView({ behavior: "smooth" }); } },
         el("div", {}, el("div", {}, s.name), el("div", { class: "muted small" }, KINDS[s.kind])),
         s.enabled ? el("span", { class: "badge ok" }, "On") : el("span", { class: "badge off" }, "Off")));
     }
@@ -334,6 +345,12 @@ async function renderPerson() {
       }, "Preferences saved.") }, "Save preferences")));
 }
 
+function isPrivateAddress(address) {
+  try {
+    const host = new URL(/^https?:/i.test(address) ? address : "http://" + address).hostname;
+    return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)/.test(host) || host === "localhost" || host.endsWith(".local") || host.endsWith(".lan");
+  } catch { return false; }
+}
 const needsLogin = (kind) => ["jellyfin", "emby", "iptv_xtream", "iptv_m3u", "stremio_addon"].includes(kind);
 function credentialFields(kind) {
   if (kind === "jellyfin" || kind === "emby" || kind === "iptv_xtream") return [["username", "User name", "text"], ["password", "Password", "password"]];
@@ -347,6 +364,12 @@ function dialog(title, fields, onSave, extra) {
   const f = $("dlgForm"); f.replaceChildren(el("h2", {}, title));
   const inputs = {};
   for (const [key, label, type, value] of fields) {
+    if (type === "checkbox") {
+      const box = el("input", { type: "checkbox", checked: !!value, style: "width:auto" });
+      inputs[key] = box;
+      f.append(el("label", { class: "row", style: "margin-top:14px; color:var(--text)" }, box, label));
+      continue;
+    }
     const input = type === "select" ? el("select", {}, ...value.options.map(([v, t]) => el("option", { value: v }, t)))
                 : el("input", { type: type || "text", value: value ?? "", autocomplete: "off" });
     if (type === "select") input.value = value.value;
@@ -359,7 +382,7 @@ function dialog(title, fields, onSave, extra) {
     el("button", { value: "cancel", formnovalidate: true }, "Cancel"),
     el("button", { class: "primary", onclick: async (e) => {
       e.preventDefault(); err.textContent = "";
-      const values = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value]));
+      const values = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.type === "checkbox" ? i.checked : i.value]));
       try { await onSave(values); $("dlg").close(); } catch (ex) { err.textContent = msg(ex); }
     } }, "Save")));
   $("dlg").showModal();
@@ -404,10 +427,13 @@ function editSource(s) {
     ["name", "Name (shown only to you)", "text", s.name],
     ["address", "Address (server URL, Xtream host; no passwords here)", "text", s.address],
     ["epg_url", "EPG URL (IPTV only, optional)", "text", s.epg_url],
+    ["loginOnDevice", "Jellyfin/Emby only: sign in from the device. Use this when the server is only reachable on the home network. The server login is then sent to each assigned person's device.", "checkbox", !!(s.options && s.options.loginOnDevice)],
   ], async (v) => {
     if (!v.name.trim()) throw new Error("Give it a name.");
     if (/[?&](password|pass|token|key)=/i.test(v.address)) throw new Error("The address looks like it contains a secret. Put that in the login instead.");
-    const row = { kind: v.kind, name: v.name.trim(), address: v.address.trim(), epg_url: v.epg_url.trim() };
+    const media = v.kind === "jellyfin" || v.kind === "emby";
+    const row = { kind: v.kind, name: v.name.trim(), address: v.address.trim(), epg_url: v.epg_url.trim(),
+                  options: { ...(s.options || {}), loginOnDevice: media && v.loginOnDevice } };
     const saved = isNew ? await rest.insert("nachos_sources", row) : (await rest.update("nachos_sources", `id=eq.${s.id}`, row))[0];
     await reload(); selectedSource = sources.find((x) => x.id === saved.id) || null; render();
     toast(isNew ? "Source created. Add its shared login if it needs one." : "Saved.");
@@ -426,6 +452,10 @@ async function renderSource() {
       el("button", { class: "danger", onclick: () => confirm(`Delete ${s.name}? It is removed from ${users.length} people.`) &&
         run(async () => { await rpc("nachos_admin_delete_source", { p_source: s.id }); selectedSource = null; await reload(); }, "Deleted.") }, "Delete")),
     el("p", { class: "muted" }, s.address || "No address"),
+    (s.kind === "jellyfin" || s.kind === "emby") && isPrivateAddress(s.address) && !(s.options && s.options.loginOnDevice)
+      ? el("div", { class: "note" }, "This is a home-network address. The Nachos server runs in the cloud and cannot reach it, so devices will not get this server. Use the server's public address (the one that works outside your home), or edit the source and turn on “sign in from the device”.")
+      : null,
+    s.options && s.options.loginOnDevice ? el("p", { class: "small", style: "color:var(--warn)" }, "Signs in from the device: the login is sent to assigned devices.") : null,
     s.epg_url ? el("p", { class: "muted small" }, "EPG: " + s.epg_url) : null,
     el("h3", {}, `Assigned to ${users.length} ${users.length === 1 ? "person" : "people"}`),
     el("p", {}, users.map((a) => (people.find((p) => p.user_id === a.account_id) || {}).username || "?").join(", ") || "—"),
