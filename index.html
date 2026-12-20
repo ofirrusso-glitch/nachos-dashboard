@@ -427,13 +427,15 @@ function editSource(s) {
     ["name", "Name (shown only to you)", "text", s.name],
     ["address", "Address (server URL, Xtream host; no passwords here)", "text", s.address],
     ["epg_url", "EPG URL (IPTV only, optional)", "text", s.epg_url],
+    ["userAgent", "IPTV only: user agent (leave empty unless the provider refuses the app; e.g. VLC/3.0.20 LibVLC/3.0.20 or TiviMate/5.1.6)", "text", (s.options && s.options.userAgent) || ""],
     ["loginOnDevice", "Jellyfin/Emby only: sign in from the device. Use this when the server is only reachable on the home network. The server login is then sent to each assigned person's device.", "checkbox", !!(s.options && s.options.loginOnDevice)],
   ], async (v) => {
     if (!v.name.trim()) throw new Error("Give it a name.");
     if (/[?&](password|pass|token|key)=/i.test(v.address)) throw new Error("The address looks like it contains a secret. Put that in the login instead.");
     const media = v.kind === "jellyfin" || v.kind === "emby";
     const row = { kind: v.kind, name: v.name.trim(), address: v.address.trim(), epg_url: v.epg_url.trim(),
-                  options: { ...(s.options || {}), loginOnDevice: media && v.loginOnDevice } };
+                  options: { ...(s.options || {}), loginOnDevice: media && v.loginOnDevice,
+                             userAgent: v.kind.startsWith("iptv") ? String(v.userAgent || "").trim() : "" } };
     const saved = isNew ? await rest.insert("nachos_sources", row) : (await rest.update("nachos_sources", `id=eq.${s.id}`, row))[0];
     await reload(); selectedSource = sources.find((x) => x.id === saved.id) || null; render();
     toast(isNew ? "Source created. Add its shared login if it needs one." : "Saved.");
@@ -456,6 +458,7 @@ async function renderSource() {
       ? el("div", { class: "note" }, "This is a home-network address. The Nachos server runs in the cloud and cannot reach it, so devices will not get this server. Use the server's public address (the one that works outside your home), or edit the source and turn on “sign in from the device”.")
       : null,
     s.options && s.options.loginOnDevice ? el("p", { class: "small", style: "color:var(--warn)" }, "Signs in from the device: the login is sent to assigned devices.") : null,
+    s.options && s.options.userAgent ? el("p", { class: "muted small" }, "User agent: " + s.options.userAgent) : null,
     s.epg_url ? el("p", { class: "muted small" }, "EPG: " + s.epg_url) : null,
     el("h3", {}, `Assigned to ${users.length} ${users.length === 1 ? "person" : "people"}`),
     el("p", {}, users.map((a) => (people.find((p) => p.user_id === a.account_id) || {}).username || "?").join(", ") || "—"),
