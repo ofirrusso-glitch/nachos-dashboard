@@ -79,6 +79,7 @@
       <button class="tab on" data-tab="people">People</button>
       <button class="tab" data-tab="sources">Sources</button>
       <button class="tab" data-tab="activity">Activity</button>
+      <button class="tab" data-tab="settings">Settings</button>
     </div>
     <div id="sideContent" style="margin-top:12px"></div>
   </aside>
@@ -241,6 +242,9 @@ function render() {
         s.enabled ? el("span", { class: "badge ok" }, "On") : el("span", { class: "badge off" }, "Off")));
     }
     renderSource();
+  } else if (tab === "settings") {
+    side.append(el("p", { class: "muted small" }, "Settings for every app: movie data, QR sign-in, and the Telegram source."));
+    renderSettings();
   } else {
     side.append(el("p", { class: "muted small" }, "Admin actions and technical errors reported by apps."));
     renderActivity();
@@ -290,6 +294,9 @@ async function renderPerson() {
   main.append(el("h3", {}, "Devices"), devBox);
   const prefBox = el("div");
   main.append(el("h3", {}, "Preferences"), prefBox);
+  const profBox = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+  main.append(el("h3", {}, "Profiles"), profBox);
+  renderProfiles(p, profBox);
 
   const [assignments, devices, prefs] = await Promise.all([
     rest.get("nachos_assignments", `account_id=eq.${p.user_id}&order=priority.asc`),
@@ -475,6 +482,160 @@ async function renderActivity() {
   const t2 = el("table", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, "Person"), el("th", {}, "Error"), el("th", {}, "Details")));
   errors.forEach((e) => t2.append(el("tr", {}, el("td", {}, fmtDate(e.at)), el("td", {}, (people.find((p) => p.user_id === e.account_id) || {}).username || "?"), el("td", {}, e.code), el("td", { class: "muted small" }, e.message))));
   main.append(el("h3", {}, "Your changes"), log.length ? t1 : el("p", { class: "muted" }, "Nothing yet."), el("h3", {}, "Errors reported by apps"), errors.length ? t2 : el("p", { class: "muted" }, "No errors reported."));
+}
+
+// ───────────── Profiles (v6) ─────────────
+async function renderProfiles(p, box) {
+  const list = await rest.get("nachos_profiles", `account_id=eq.${p.user_id}&order=profile_id.asc`).catch((e) => { toast(msg(e), true); return []; });
+  box.replaceChildren();
+  if (!list.length) box.append(el("p", { class: "muted small" }, "No profiles yet: they appear here after this person's TV signs in. You can also add them here."));
+  const t = el("table", {}, el("tr", {}, el("th", {}, "Profile"), el("th", {}, "Kids"), el("th", {}, "")));
+  for (const pr of list) {
+    const name = el("input", { value: pr.name, style: "max-width:220px" });
+    t.append(el("tr", {},
+      el("td", {}, name),
+      el("td", {}, pr.profile_id === 1 ? el("span", { class: "muted small" }, "Main profile") :
+        el("input", { type: "checkbox", checked: pr.kids, style: "width:auto", onchange: (e) => run(async () => {
+          await rest.update("nachos_profiles", `account_id=eq.${p.user_id}&profile_id=eq.${pr.profile_id}`, { kids: e.target.checked });
+        }, e.target.checked ? "Kids profile: only children's titles, no Live TV." : "Kids mode off.") })),
+      el("td", {}, el("div", { class: "row" },
+        el("button", { onclick: () => run(async () => {
+          await rest.update("nachos_profiles", `account_id=eq.${p.user_id}&profile_id=eq.${pr.profile_id}`, { name: name.value.trim().slice(0, 40) || pr.name });
+        }, "Saved.") }, "Rename"),
+        pr.profile_id === 1 ? null : el("button", { class: "danger", onclick: () => confirm(`Remove the profile ${pr.name}? Its history on the TVs is removed too.`) &&
+          run(async () => { await rest.remove("nachos_profiles", `account_id=eq.${p.user_id}&profile_id=eq.${pr.profile_id}`); renderProfiles(p, box); }, "Removed.") }, "Remove")))));
+  }
+  if (list.length) box.append(t);
+  if (list.length < 6) {
+    const free = [1, 2, 3, 4, 5, 6].find((n) => !list.some((x) => x.profile_id === n));
+    const name = el("input", { placeholder: "New profile name", style: "max-width:220px" });
+    const kids = el("input", { type: "checkbox", style: "width:auto" });
+    box.append(el("div", { class: "row", style: "margin-top:10px" }, name, el("label", { class: "row", style: "margin:0" }, kids, "Kids"),
+      el("button", { onclick: () => name.value.trim() && run(async () => {
+        await rest.insert("nachos_profiles", { account_id: p.user_id, profile_id: free, name: name.value.trim().slice(0, 40), kids: free !== 1 && kids.checked });
+        renderProfiles(p, box);
+      }, "Profile added; it appears on the TVs within minutes.") }, "+ Add profile")));
+  }
+}
+
+// ───────────── Settings (v6) ─────────────
+const TG_KEY = "nachosTelegram";
+async function renderSettings() {
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Settings"));
+  const st = (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {};
+  const tmdb = el("input", { value: st.tmdb_key || "", placeholder: "TMDB API key (v3)", autocomplete: "off" });
+  const link = el("input", { value: st.link_page || "", placeholder: "https://<you>.github.io/nachos-android/link.html" });
+  main.append(
+    el("h3", {}, "Movie data (TMDB)"),
+    el("p", { class: "muted small" }, "Titles, descriptions, cast photos and posters in each person's app language, Home rows and collections. Free key: themoviedb.org → Settings → API. TMDB keys are made for apps; anyone with the app can read it."),
+    tmdb,
+    el("h3", {}, "QR sign-in page"),
+    el("p", { class: "muted small" }, "The page a phone opens when it scans the QR code on a TV (link.html from the app's GitHub repository, published with GitHub Pages). Empty = the app's built-in address."),
+    link,
+    el("div", { class: "row", style: "margin-top:12px" }, el("button", { class: "primary", onclick: () => run(async () => {
+      const page = link.value.trim();
+      if (page && !page.startsWith("https://")) throw new Error("The QR page must start with https://");
+      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdb.value.trim(), link_page: page });
+    }, "Saved. Apps pick it up within minutes.") }, "Save")));
+  main.append(el("h3", {}, "Israeli TV (Kan, Reshet 13, Keshet 12)"),
+    el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (including Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It links to the broadcasters' own free services and hosts no video. Kan and Reshet work right away; Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
+    el("div", { class: "row" }, el("button", { class: "primary", onclick: () => addAddonToEveryone("Israel TV", ISRAEL_TV_ADDON) }, "Add to everyone"),
+      el("span", { class: "muted small" }, ISRAEL_TV_ADDON)));
+  main.append(el("h3", {}, "Telegram source"), telegramBox());
+}
+
+const ISRAEL_TV_ADDON = "https://israel-tv.israeltv2.workers.dev/manifest.json";
+/** Creates (or updates) a Stremio add-on source and assigns it to every person. */
+async function addAddonToEveryone(name, url) {
+  await run(async () => {
+    let src = sources.find((x) => x.kind === "stremio_addon" && x.name === name);
+    if (!src) src = await rest.insert("nachos_sources", { kind: "stremio_addon", name, address: url });
+    else if (src.address !== url) await rest.update("nachos_sources", `id=eq.${src.id}`, { address: url });
+    const have = new Set((await rest.get("nachos_assignments", `source_id=eq.${src.id}`)).map((a) => a.account_id));
+    for (const p of people) if (!have.has(p.user_id)) await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: src.id });
+    await reload();
+  }, `${name} added for everyone. TVs show it within minutes.`);
+}
+
+function tgCfg() { try { return JSON.parse(localStorage.getItem(TG_KEY) || "{}"); } catch { return {}; } }
+async function tg(method, path, body) {
+  const c = tgCfg();
+  if (!c.url || !c.token) throw new Error("Enter the Telegram service address and admin token first.");
+  const r = await fetch(c.url.replace(/\/+$/, "") + path, { method, headers: { Authorization: "Bearer " + c.token, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok && !data.needPassword) throw new Error({ not_allowed: "Wrong admin token.", bad_code: "Wrong or expired code.", bad_password: "Wrong two-step password.",
+    bad_phone: "Enter the phone number with the country code, e.g. +972…", telegram_wait: `Telegram asks to wait ${data.seconds || ""} seconds.`,
+    not_logged_in: "Connect Telegram first." }[data.error] || data.error || `HTTP ${r.status}`);
+  return data;
+}
+function telegramBox() {
+  const box = el("div");
+  const c = tgCfg();
+  const url = el("input", { value: c.url || "", placeholder: "https://telegram.example.com" });
+  const token = el("input", { value: c.token || "", type: "password", placeholder: "ADMIN_TOKEN", autocomplete: "off" });
+  const body = el("div");
+  box.append(el("p", { class: "muted small" }, "Israeli shows and films from your Telegram, for everyone. The service runs on your own machine (see telegram/README.md); its address and admin token stay in this browser."),
+    el("div", { class: "grid2" }, el("div", {}, el("label", {}, "Service address"), url), el("div", {}, el("label", {}, "Admin token"), token)),
+    el("div", { class: "row", style: "margin-top:10px" }, el("button", { onclick: () => { localStorage.setItem(TG_KEY, JSON.stringify({ url: url.value.trim(), token: token.value.trim() })); load(); } }, "Connect to service")),
+    body);
+  async function load() {
+    body.replaceChildren(el("p", { class: "muted" }, "Checking…"));
+    let s;
+    try { s = await tg("GET", "/admin/status"); } catch (e) { body.replaceChildren(el("p", { class: "small", style: "color:var(--bad)" }, e.message)); return; }
+    body.replaceChildren();
+    if (!s.tmdb) body.append(el("div", { class: "note" }, "The service has no TMDB_API_KEY: it can't match names. Add it to its .env and restart."));
+    if (!s.loggedIn) { body.append(loginForm(s)); return; }
+    body.append(el("div", { class: "card" },
+      el("div", { class: "row" }, el("b", {}, `Connected as ${s.me?.name || ""}${s.me?.username ? " (@" + s.me.username + ")" : ""}`), el("span", { class: "spacer" }),
+        el("span", { class: "badge" + (s.indexing ? " warn" : " ok") }, s.indexing ? "Reading chats…" : `${s.videos} videos · ${s.titlesMatched} titles`)),
+      el("p", { class: "muted small" }, s.lastIndex ? "Last checked " + fmtDate(s.lastIndex * 1000) : "Not checked yet"),
+      el("div", { class: "row" },
+        el("button", { onclick: () => run(async () => { await tg("POST", "/admin/reindex", {}); }, "Checking the chats now.") }, "Check now"),
+        el("button", { onclick: () => showUnmatched() }, "Not matched"),
+        s.addonUrl ? el("button", { class: "primary", onclick: () => addToEveryone(s.addonUrl) }, "Add to everyone") : null,
+        el("button", { class: "danger", onclick: () => confirm("Disconnect Telegram? This session is signed out of your Telegram account.") && run(async () => { await tg("POST", "/admin/logout", {}); load(); }, "Disconnected.") }, "Disconnect")),
+      s.addonUrl ? el("p", { class: "muted small" }, "Add-on address: ", el("code", {}, s.addonUrl)) : null));
+    const chats = el("div", {}, el("p", { class: "muted" }, "Loading chats…"));
+    body.append(el("h3", {}, "Chats with videos"), chats);
+    try {
+      const d = await tg("GET", "/admin/dialogs");
+      const boxes = d.dialogs.map((x) => ({ x, cb: el("input", { type: "checkbox", checked: x.chosen, style: "width:auto" }) }));
+      chats.replaceChildren(...boxes.map(({ x, cb }) => el("label", { class: "row", style: "margin:4px 0;color:var(--text)" }, cb, `${x.name}`, el("span", { class: "badge" }, x.kind))),
+        el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "primary", onclick: () => run(async () => {
+          await tg("POST", "/admin/sources", { sources: boxes.filter((b) => b.cb.checked).map((b) => ({ id: b.x.id, name: b.x.name })) }); load();
+        }, "Saved. Reading the chosen chats.") }, "Save chats")));
+    } catch (e) { chats.replaceChildren(el("p", { class: "small", style: "color:var(--bad)" }, e.message)); }
+  }
+  function loginForm(s) {
+    const phone = el("input", { placeholder: "+972…", autocomplete: "off" });
+    const code = el("input", { placeholder: "Code from Telegram", autocomplete: "one-time-code" });
+    const pw = el("input", { type: "password", placeholder: "Two-step password (only if you set one)", autocomplete: "off" });
+    const step2 = el("div", { style: s.waitingForCode ? "" : "display:none" }, el("label", {}, "Code"), code, el("label", {}, "Two-step password"), pw,
+      el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "primary", onclick: () => run(async () => {
+        const r = await tg("POST", "/admin/login/code", { code: code.value, password: pw.value });
+        pw.value = "";
+        if (r.needPassword) { toast("Your account has a two-step password: enter it and press Sign in again.", true); return; }
+        load();
+      }, "") }, "Sign in")));
+    return el("div", { class: "card" }, el("b", {}, "Connect Telegram"),
+      el("p", { class: "muted small" }, "Telegram sends a code to your Telegram app. The login is kept only on your service."),
+      el("label", {}, "Phone number"), phone,
+      el("div", { class: "row", style: "margin-top:10px" }, el("button", { onclick: () => run(async () => {
+        await tg("POST", "/admin/login/start", { phone: phone.value }); step2.style.display = "";
+      }, "Code sent to your Telegram.") }, "Send code")), step2);
+  }
+  async function showUnmatched() {
+    const r = await run(() => tg("GET", "/admin/unmatched"));
+    if (!r) return;
+    const t = el("table", {}, el("tr", {}, el("th", {}, "Name read"), el("th", {}, "Files"), el("th", {}, "Example")));
+    r.unmatched.forEach((u) => t.append(el("tr", {}, el("td", {}, u.title || "(no name)"), el("td", {}, u.files), el("td", { class: "muted small" }, u.sample))));
+    body.append(el("h3", {}, "Not matched to a title"), r.unmatched.length ? t : el("p", { class: "muted" }, "Everything matched."));
+  }
+  async function addToEveryone(addonUrl) { await addAddonToEveryone("Telegram (Israeli)", addonUrl); }
+
+  if (c.url && c.token) load();
+  return box;
 }
 
 // Back after reload in the same tab.
