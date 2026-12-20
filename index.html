@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Nachos Dashboard</title>
+<style>
+  :root { --bg:#0e0e0f; --panel:#18181a; --raised:#242424; --line:#2e2e33; --text:#f2f2f5; --muted:#a0a0aa;
+          --purple:#481fa0; --blue:#3672d7; --ok:#3fbf7f; --warn:#e0a83a; --bad:#e5484d; --r:14px; }
+  * { box-sizing: border-box; } html, body { margin:0; height:100%; }
+  body { background: radial-gradient(1200px 600px at 0% 0%, #23164a 0%, transparent 60%), radial-gradient(1000px 600px at 100% 100%, #13254a 0%, transparent 60%), var(--bg);
+         color:var(--text); font:15px/1.45 -apple-system, "Segoe UI", Inter, Roboto, sans-serif; }
+  h1,h2,h3 { margin:0; font-weight:650; } h1 { font-size:22px; } h2 { font-size:18px; }
+  h3 { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:22px; }
+  .brand { display:flex; align-items:center; gap:10px; } .chip { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,var(--purple),var(--blue)); }
+  .muted { color:var(--muted); } .small { font-size:13px; }
+  .panel { background:color-mix(in srgb, var(--panel) 90%, transparent); border:1px solid var(--line); border-radius:var(--r); padding:20px; }
+  input, select, textarea { width:100%; background:var(--raised); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font:inherit; }
+  textarea { min-height:70px; } input:focus, select:focus, textarea:focus { outline:2px solid var(--blue); outline-offset:1px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 5px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--raised); color:var(--text); border-radius:10px; padding:8px 13px; cursor:pointer; }
+  button:hover { border-color:#4a4a55; } button.primary { background:linear-gradient(90deg,var(--purple),var(--blue)); border:none; font-weight:600; }
+  button.danger { color:#ffb4b6; border-color:#5a2a2d; } button:disabled { opacity:.5; cursor:default; }
+  button.tab { background:transparent; border-color:transparent; } button.tab.on { background:var(--raised); border-color:var(--line); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .spacer { flex:1; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; } .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 14px; }
+  #login { max-width:440px; margin:8vh auto; }
+  #app { display:none; padding:16px; gap:16px; grid-template-columns:330px 1fr; height:100%; }
+  #side { overflow:auto; } #main { overflow:auto; }
+  .item { padding:10px 12px; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .item:hover { background:var(--raised); } .item.on { background:linear-gradient(90deg,#2a1d55,#1c2c52); }
+  .badge { font-size:12px; padding:2px 8px; border-radius:99px; background:#2b2b31; color:var(--muted); white-space:nowrap; }
+  .badge.off { background:#3a1e20; color:#ffb4b6; } .badge.ok { background:#1d3326; color:#9fe2bd; } .badge.warn { background:#3a301a; color:#f0d79a; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { text-align:start; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  .card { background:var(--raised); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1f2b22; border:1px solid #2f5a3c; padding:10px 16px; border-radius:10px; display:none; max-width:80vw; z-index:9; }
+  #toast.bad { background:#2e1a1b; border-color:#5a2a2d; }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:var(--r); padding:20px; width:520px; max-width:95vw; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  .note { background:#1d1a10; border:1px solid #4a3d16; color:#f0d79a; border-radius:10px; padding:10px 12px; font-size:13px; margin-top:10px; }
+  code { background:#232327; padding:1px 5px; border-radius:5px; }
+</style>
+</head>
+<body>
+
+<section id="login" class="panel">
+  <div class="brand"><div class="chip"></div><h1>Nachos Dashboard</h1></div>
+  <p class="muted small">Owner sign-in. Use the email and password of the user you created in Supabase → Authentication, which is listed as a Nachos admin.</p>
+  <form id="loginForm">
+    <label for="sbUrl">Supabase project URL</label>
+    <input id="sbUrl" placeholder="https://xxxx.supabase.co" required>
+    <label for="sbKey">Publishable key (Project Settings → API Keys; starts with <code>sb_publishable_</code>)</label>
+    <input id="sbKey" placeholder="sb_publishable_…" required autocomplete="off">
+    <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+    <label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" required>
+    <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="primary" id="loginBtn">Sign in</button></div>
+    <p id="loginError" class="small" style="color:var(--bad)"></p>
+  </form>
+  <p class="muted small">Never paste the secret key (<code>sb_secret_</code>) or the database password here.</p>
+</section>
+
+<main id="app">
+  <aside class="panel" id="side">
+    <div class="row"><div class="brand"><div class="chip"></div><h2>Nachos</h2></div><span class="spacer"></span><button id="logoutBtn">Sign out</button></div>
+    <div class="row" style="margin-top:12px">
+      <button class="tab on" data-tab="people">People</button>
+      <button class="tab" data-tab="sources">Sources</button>
+      <button class="tab" data-tab="activity">Activity</button>
+    </div>
+    <div id="sideContent" style="margin-top:12px"></div>
+  </aside>
+  <section class="panel" id="main"></section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const SESSION_KEY = "nachosDashSession";
+let cfg = { url: "", key: "" };
+let auth = null;              // { access, refresh, expiresAt, email }
+let tab = "people";
+let people = [], sources = [], selected = null, selectedSource = null, filter = "";
+
+const $ = (id) => document.getElementById(id);
+// Optional parts are written as "cond ? node : null"; never print those as text.
+{ const append = Element.prototype.append;
+  Element.prototype.append = function (...kids) { return append.apply(this, kids.filter((k) => k !== null && k !== undefined && k !== false)); }; }
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k === "value" || k === "checked" || k === "disabled") n[k] = v;
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+};
+function toast(text, bad = false) {
+  const t = $("toast"); t.textContent = text; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), bad ? 7000 : 3500);
+}
+const fmtDate = (v) => v ? new Date(v).toLocaleString() : "—";
+const fmtDay = (v) => v ? new Date(v).toLocaleDateString() : "—";
+
+const MESSAGES = {
+  bad_credentials: "Wrong name or password.", not_admin: "This account is not a Nachos admin.", username_taken: "That name is taken.",
+  bad_username: "Names: 2–32 characters, lowercase letters, digits, dot, dash or underscore.", weak_password: "Passwords need 8–72 characters.",
+  email_domain_rejected: "Supabase refused the internal email domain; see the setup guide (NACHOS_EMAIL_DOMAIN).",
+  cannot_change_self: "You cannot do this to your own account.", server_not_configured: "The server function is missing its keys.",
+};
+const msg = (e) => MESSAGES[e?.message] || e?.message || "Something went wrong.";
+
+// ───────────── API ─────────────
+async function refreshIfNeeded() {
+  if (!auth || Date.now() < auth.expiresAt - 60_000) return;
+  const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: auth.refresh }) });
+  if (!r.ok) { signOutLocal(); throw new Error("Session expired. Sign in again."); }
+  const s = await r.json();
+  setAuth(s, auth.email);
+}
+function setAuth(s, email) {
+  auth = { access: s.access_token, refresh: s.refresh_token, expiresAt: Date.now() + (s.expires_in || 3600) * 1000, email };
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ cfg, auth }));
+}
+async function request(method, path, body, extraHeaders = {}) {
+  await refreshIfNeeded();
+  const headers = { apikey: cfg.key, Accept: "application/json", ...extraHeaders };
+  if (auth) headers.Authorization = `Bearer ${auth.access}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const r = await fetch(cfg.url + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!r.ok) {
+    const m = (data && (data.error || data.message || data.msg || data.error_description)) || `HTTP ${r.status}`;
+    if (r.status === 401 && !String(path).includes("/functions/")) { /* token problem */ }
+    throw new Error(m);
+  }
+  return data;
+}
+const rest = {
+  get: (table, query = "") => request("GET", `/rest/v1/${table}${query ? "?" + query : ""}`),
+  insert: (table, row) => request("POST", `/rest/v1/${table}`, row, { Prefer: "return=representation" }).then((r) => r[0]),
+  update: (table, match, row) => request("PATCH", `/rest/v1/${table}?${match}`, row, { Prefer: "return=representation" }),
+  remove: (table, match) => request("DELETE", `/rest/v1/${table}?${match}`),
+};
+const rpc = (name, args = {}) => request("POST", `/rest/v1/rpc/${name}`, args);
+const fn = (action, args = {}) => request("POST", "/functions/v1/nachos", { action, ...args });
+async function run(action, ok) {
+  try { const v = await action(); if (ok) toast(ok); return v; } catch (e) { toast(msg(e), true); }
+}
+
+// ───────────── Sign in ─────────────
+$("sbUrl").value = localStorage.getItem("nachosDashUrl") || "https://eifmppyuilpxrcpplgvu.supabase.co";
+$("sbKey").value = localStorage.getItem("nachosDashKey") || "";
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("loginError").textContent = ""; $("loginBtn").disabled = true;
+  try {
+    const key = $("sbKey").value.trim();
+    if (key.startsWith("sb_secret_") || key.split(".").length === 3 && atob(key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")).includes("service_role")) {
+      throw new Error("That is a secret key. Use the publishable key; the secret key must never be in a browser.");
+    }
+    cfg = { url: $("sbUrl").value.trim().replace(/\/+$/, ""), key };
+    const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
+      method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: $("email").value.trim(), password: $("pass").value }) });
+    const s = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(s.error_description || s.msg || s.message || "Sign-in failed.");
+    setAuth(s, $("email").value.trim());
+    if ((await rpc("nachos_is_admin")) !== true) { signOutLocal(); throw new Error("This user is not in nachos_admins. Run the admin line from the setup guide."); }
+    localStorage.setItem("nachosDashUrl", cfg.url); localStorage.setItem("nachosDashKey", cfg.key);
+    $("pass").value = "";
+    await showApp();
+  } catch (err) { $("loginError").textContent = err.message; }
+  finally { $("loginBtn").disabled = false; }
+});
+function signOutLocal() { auth = null; sessionStorage.removeItem(SESSION_KEY); }
+$("logoutBtn").addEventListener("click", async () => {
+  try { await request("POST", "/auth/v1/logout"); } catch { /* already gone */ }
+  signOutLocal(); location.reload();
+});
+document.querySelectorAll("button.tab").forEach((b) => b.addEventListener("click", () => {
+  tab = b.dataset.tab; document.querySelectorAll("button.tab").forEach((x) => x.classList.toggle("on", x === b)); render();
+}));
+
+async function showApp() {
+  $("login").style.display = "none"; $("app").style.display = "grid";
+  await reload();
+}
+async function reload() {
+  [people, sources] = await Promise.all([rpc("nachos_admin_accounts"), rest.get("nachos_sources", "order=name.asc")]);
+  people = people || []; sources = sources || [];
+  if (selected) selected = people.find((p) => p.user_id === selected.user_id) || null;
+  if (selectedSource) selectedSource = sources.find((s) => s.id === selectedSource.id) || null;
+  render();
+}
+
+// ───────────── Rendering ─────────────
+function statusBadge(p) {
+  if (p.status === "disabled") return el("span", { class: "badge off" }, "Turned off");
+  if (p.expires_at && new Date(p.expires_at) <= new Date()) return el("span", { class: "badge off" }, "Expired");
+  if (p.expires_at && new Date(p.expires_at) - Date.now() < 7 * 864e5) return el("span", { class: "badge warn" }, "Expires soon");
+  return el("span", { class: "badge ok" }, "Active");
+}
+function render() {
+  const side = $("sideContent"); side.replaceChildren();
+  if (tab === "people") {
+    side.append(el("div", { class: "row" },
+      el("input", { placeholder: "Search people", value: filter, oninput: (e) => { filter = e.target.value.toLowerCase(); render(); }, style: "flex:1" }),
+      el("button", { class: "primary", onclick: newPerson }, "+ New")));
+    for (const p of people.filter((p) => !filter || (p.username + " " + p.display_name).toLowerCase().includes(filter))) {
+      side.append(el("div", { class: "item" + (selected?.user_id === p.user_id ? " on" : ""), onclick: () => { selected = p; render(); } },
+        el("div", {}, el("div", {}, p.display_name || p.username), el("div", { class: "muted small" }, `${p.username} · ${p.devices}/${p.max_devices} devices`)),
+        statusBadge(p)));
+    }
+    if (!people.length) side.append(el("p", { class: "muted small" }, "No people yet. Create the first with + New."));
+    renderPerson();
+  } else if (tab === "sources") {
+    side.append(el("div", { class: "row" }, el("span", { class: "muted small" }, "Shared definitions; assign them to people."),
+      el("span", { class: "spacer" }), el("button", { class: "primary", onclick: () => editSource(null) }, "+ New")));
+    for (const s of sources) {
+      side.append(el("div", { class: "item" + (selectedSource?.id === s.id ? " on" : ""), onclick: () => { selectedSource = s; render(); } },
+        el("div", {}, el("div", {}, s.name), el("div", { class: "muted small" }, KINDS[s.kind])),
+        s.enabled ? el("span", { class: "badge ok" }, "On") : el("span", { class: "badge off" }, "Off")));
+    }
+    renderSource();
+  } else {
+    side.append(el("p", { class: "muted small" }, "Admin actions and technical errors reported by apps."));
+    renderActivity();
+  }
+}
+
+const KINDS = { jellyfin: "Jellyfin server", emby: "Emby server", iptv_m3u: "IPTV · M3U playlist", iptv_xtream: "IPTV · Xtream",
+                stremio_addon: "Stremio add-on", subtitle_provider: "Subtitle provider" };
+
+async function renderPerson() {
+  const main = $("main"); main.replaceChildren();
+  if (!selected) { main.append(el("p", { class: "muted" }, "Choose a person, or create one with + New.")); return; }
+  const p = selected;
+  main.append(el("div", { class: "row" }, el("h1", {}, p.display_name || p.username), statusBadge(p), el("span", { class: "spacer" }),
+    el("span", { class: "muted small" }, `Sign-in name: ${p.username}`)));
+
+  // Details
+  const form = { display_name: p.display_name, max_devices: p.max_devices, expires_at: p.expires_at ? p.expires_at.slice(0, 10) : "", language: p.language, notes: p.notes };
+  main.append(el("h3", {}, "Details"),
+    el("div", { class: "grid3" },
+      el("div", {}, el("label", {}, "Display name"), el("input", { value: form.display_name, oninput: (e) => (form.display_name = e.target.value) })),
+      el("div", {}, el("label", {}, "Devices allowed"), el("input", { type: "number", min: 1, max: 10, value: form.max_devices, oninput: (e) => (form.max_devices = Number(e.target.value)) })),
+      el("div", {}, el("label", {}, "Access until (empty = no end)"), el("input", { type: "date", value: form.expires_at, oninput: (e) => (form.expires_at = e.target.value) }))),
+    el("div", { class: "grid2" },
+      el("div", {}, el("label", {}, "App language"), (() => { const s = el("select", { onchange: (e) => (form.language = e.target.value) },
+        el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English")); s.value = form.language; return s; })()),
+      el("div", {}, el("label", {}, "Notes (only you see these)"), el("input", { value: form.notes, oninput: (e) => (form.notes = e.target.value) }))),
+    el("div", { class: "row", style: "margin-top:12px" },
+      el("button", { class: "primary", onclick: () => run(async () => {
+        await rest.update("nachos_accounts", `user_id=eq.${p.user_id}`, {
+          display_name: form.display_name, max_devices: Math.min(10, Math.max(1, form.max_devices || 1)),
+          expires_at: form.expires_at ? new Date(form.expires_at + "T23:59:59").toISOString() : null, language: form.language, notes: form.notes });
+        await reload();
+      }, "Saved.") }, "Save details"),
+      el("button", { onclick: () => passwordDialog(p) }, "Set password"),
+      p.status === "disabled"
+        ? el("button", { class: "primary", onclick: () => run(async () => { await fn("admin_set_status", { userId: p.user_id, status: "active" }); await reload(); }, "Account turned on.") }, "Turn on")
+        : el("button", { class: "danger", onclick: () => confirm(`Turn off ${p.username}? They are signed out and cannot sign in until you turn it back on.`) &&
+            run(async () => { await fn("admin_set_status", { userId: p.user_id, status: "disabled" }); await reload(); }, "Account turned off.") }, "Turn off"),
+      el("button", { class: "danger", onclick: () => prompt(`Delete ${p.username} permanently? Their devices, assignments and per-person logins are removed. Type the name to confirm.`) === p.username &&
+          run(async () => { await fn("admin_delete_user", { userId: p.user_id }); selected = null; await reload(); }, "Deleted.") }, "Delete")));
+
+  // Sources assigned
+  const box = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+  main.append(el("h3", {}, "Sources"), box);
+  const devBox = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+  main.append(el("h3", {}, "Devices"), devBox);
+  const prefBox = el("div");
+  main.append(el("h3", {}, "Preferences"), prefBox);
+
+  const [assignments, devices, prefs] = await Promise.all([
+    rest.get("nachos_assignments", `account_id=eq.${p.user_id}&order=priority.asc`),
+    rest.get("nachos_devices", `account_id=eq.${p.user_id}&order=last_seen.desc`),
+    rest.get("nachos_preferences", `account_id=eq.${p.user_id}`),
+  ]).catch((e) => { toast(msg(e), true); return [[], [], []]; });
+  if (selected?.user_id !== p.user_id) return;
+
+  box.replaceChildren();
+  const table = el("table", {}, el("tr", {}, el("th", {}, "Source"), el("th", {}, "Type"), el("th", {}, "Own login"), el("th", {}, "On"), el("th", {})));
+  for (const a of assignments) {
+    const s = sources.find((x) => x.id === a.source_id) || { name: "?", kind: "" };
+    table.append(el("tr", {},
+      el("td", {}, s.name), el("td", { class: "muted" }, KINDS[s.kind] || s.kind),
+      el("td", {}, needsLogin(s.kind) ? el("button", { onclick: () => credentialDialog("assignment", a.id, s.kind, `${s.name} — login for ${p.username}`) }, a.secret_id ? "Edit" : "Add") : el("span", { class: "muted small" }, "—")),
+      el("td", {}, el("input", { type: "checkbox", checked: a.enabled, style: "width:auto", onchange: (e) => run(() => rest.update("nachos_assignments", `id=eq.${a.id}`, { enabled: e.target.checked }), "Saved.") })),
+      el("td", {}, el("button", { class: "danger", onclick: () => run(async () => { await rpc("nachos_admin_delete_assignment", { p_assignment: a.id }); await reload(); }, "Removed.") }, "Remove"))));
+  }
+  if (!assignments.length) table.append(el("tr", {}, el("td", { colspan: 5, class: "muted" }, "Nothing assigned yet.")));
+  const free = sources.filter((s) => !assignments.some((a) => a.source_id === s.id));
+  const pick = el("select", { style: "max-width:320px" }, el("option", { value: "" }, free.length ? "Choose a source…" : "All sources assigned (create more under Sources)"),
+    ...free.map((s) => el("option", { value: s.id }, `${s.name} — ${KINDS[s.kind]}`)));
+  box.append(table, el("div", { class: "row", style: "margin-top:10px" }, pick,
+    el("button", { onclick: () => pick.value && run(async () => { await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: pick.value }); await reload(); }, "Assigned.") }, "Assign")),
+    el("p", { class: "muted small" }, "“Own login” is this person's own user on that server or their own IPTV line. Without it, the source's shared login is used."));
+
+  devBox.replaceChildren();
+  const dt = el("table", {}, el("tr", {}, el("th", {}, "Device"), el("th", {}, "App"), el("th", {}, "Last seen"), el("th", {}, "State"), el("th", {})));
+  for (const d of devices) {
+    dt.append(el("tr", {}, el("td", {}, d.model || d.device_id.slice(0, 12)), el("td", { class: "muted" }, d.app_version || "—"), el("td", {}, fmtDate(d.last_seen)),
+      el("td", {}, d.revoked ? el("span", { class: "badge off" }, "Signed out") : el("span", { class: "badge ok" }, "Active")),
+      el("td", {}, d.revoked
+        ? el("button", { onclick: () => run(async () => { await rpc("nachos_admin_forget_device", { p_device: d.id }); await reload(); }, "Removed.") }, "Remove")
+        : el("button", { class: "danger", onclick: () => run(async () => { await rpc("nachos_admin_revoke_devices", { p_account: p.user_id, p_device: d.id }); await reload(); }, "Signed out.") }, "Sign out"))));
+  }
+  if (!devices.length) dt.append(el("tr", {}, el("td", { colspan: 5, class: "muted" }, "No devices yet. They appear after the first sign-in.")));
+  devBox.append(dt, devices.some((d) => !d.revoked) ? el("button", { class: "danger", style: "margin-top:10px", onclick: () => run(async () => {
+    await rpc("nachos_admin_revoke_devices", { p_account: p.user_id, p_device: null }); await reload(); }, "All devices signed out.") }, "Sign out all devices") : null);
+
+  const data = (prefs[0] && prefs[0].data) || {};
+  const pf = { subtitleLanguages: (data.subtitleLanguages || ["he", "en"]).join(", "), autoSubtitles: data.autoSubtitles !== false, autoplayNext: data.autoplayNext !== false, maxQuality: data.maxQuality || "best" };
+  prefBox.append(el("div", { class: "grid2" },
+    el("div", {}, el("label", {}, "Subtitle languages, in order (codes)"), el("input", { value: pf.subtitleLanguages, oninput: (e) => (pf.subtitleLanguages = e.target.value) })),
+    el("div", {}, el("label", {}, "Best quality to pick automatically"), (() => { const s = el("select", { onchange: (e) => (pf.maxQuality = e.target.value) },
+      el("option", { value: "best" }, "Best available"), el("option", { value: "2160p" }, "Up to 4K"), el("option", { value: "1080p" }, "Up to 1080p"), el("option", { value: "720p" }, "Up to 720p")); s.value = pf.maxQuality; return s; })())),
+    el("div", { class: "row", style: "margin-top:10px" },
+      el("label", { class: "row", style: "margin:0" }, el("input", { type: "checkbox", checked: pf.autoSubtitles, style: "width:auto", onchange: (e) => (pf.autoSubtitles = e.target.checked) }), "Choose subtitles automatically"),
+      el("label", { class: "row", style: "margin:0" }, el("input", { type: "checkbox", checked: pf.autoplayNext, style: "width:auto", onchange: (e) => (pf.autoplayNext = e.target.checked) }), "Play next episode automatically"),
+      el("span", { class: "spacer" }),
+      el("button", { class: "primary", onclick: () => run(async () => {
+        const langs = pf.subtitleLanguages.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z]{2,3}$/.test(x));
+        await rest.update("nachos_preferences", `account_id=eq.${p.user_id}`, { data: { ...data, subtitleLanguages: langs, autoSubtitles: pf.autoSubtitles, autoplayNext: pf.autoplayNext, maxQuality: pf.maxQuality } });
+      }, "Preferences saved.") }, "Save preferences")));
+}
+
+const needsLogin = (kind) => ["jellyfin", "emby", "iptv_xtream", "iptv_m3u", "stremio_addon"].includes(kind);
+function credentialFields(kind) {
+  if (kind === "jellyfin" || kind === "emby" || kind === "iptv_xtream") return [["username", "User name", "text"], ["password", "Password", "password"]];
+  if (kind === "iptv_m3u") return [["url", "Full playlist URL (may contain a token)", "text"], ["epgUrl", "EPG URL (optional)", "text"]];
+  if (kind === "stremio_addon") return [["url", "Full manifest URL (may contain your add-on configuration)", "text"]];
+  if (kind === "subtitle_provider") return [["apiKey", "API key", "password"], ["username", "User name (optional)", "text"], ["password", "Password (optional)", "password"]];
+  return [];
+}
+
+function dialog(title, fields, onSave, extra) {
+  const f = $("dlgForm"); f.replaceChildren(el("h2", {}, title));
+  const inputs = {};
+  for (const [key, label, type, value] of fields) {
+    const input = type === "select" ? el("select", {}, ...value.options.map(([v, t]) => el("option", { value: v }, t)))
+                : el("input", { type: type || "text", value: value ?? "", autocomplete: "off" });
+    if (type === "select") input.value = value.value;
+    inputs[key] = input;
+    f.append(el("label", {}, label), input);
+  }
+  if (extra) f.append(extra);
+  const err = el("p", { class: "small", style: "color:var(--bad)" });
+  f.append(err, el("div", { class: "row", style: "margin-top:14px" }, el("span", { class: "spacer" }),
+    el("button", { value: "cancel", formnovalidate: true }, "Cancel"),
+    el("button", { class: "primary", onclick: async (e) => {
+      e.preventDefault(); err.textContent = "";
+      const values = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value]));
+      try { await onSave(values); $("dlg").close(); } catch (ex) { err.textContent = msg(ex); }
+    } }, "Save")));
+  $("dlg").showModal();
+}
+
+function randomPassword() {
+  const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const v = crypto.getRandomValues(new Uint32Array(12)); return Array.from(v, (x) => a[x % a.length]).join("");
+}
+function newPerson() {
+  const pw = randomPassword();
+  dialog("New person", [["username", "Sign-in name (lowercase, e.g. dana)"], ["displayName", "Display name"], ["password", "Password (give this to them)", "text", pw],
+    ["maxDevices", "Devices allowed", "number", 2], ["expiresAt", "Access until (optional)", "date", ""],
+    ["language", "App language", "select", { value: "he", options: [["he", "Hebrew"], ["en", "English"]] }]],
+    async (v) => {
+      const r = await fn("admin_create_user", { username: v.username, displayName: v.displayName || v.username, password: v.password,
+        maxDevices: Number(v.maxDevices) || 2, expiresAt: v.expiresAt ? new Date(v.expiresAt + "T23:59:59").toISOString() : null, language: v.language });
+      toast(`Created ${r.username}. Assign their sources next.`);
+      await reload(); selected = people.find((p) => p.user_id === r.userId) || null; render();
+    }, el("p", { class: "muted small" }, "They sign in with the name and password only. Write the password down now; it is not shown again."));
+}
+function passwordDialog(p) {
+  dialog(`New password for ${p.username}`, [["password", "Password", "text", randomPassword()]], async (v) => {
+    await fn("admin_set_password", { userId: p.user_id, password: v.password }); toast("Password set.");
+  });
+}
+async function credentialDialog(table, id, kind, title) {
+  let current = {};
+  try { current = await rpc("nachos_admin_get_secret", { p_table: table, p_id: id }) || {}; } catch (e) { toast(msg(e), true); return; }
+  dialog(title, credentialFields(kind).map(([k, l, t]) => [k, l, t, current[k] || ""]), async (v) => {
+    const clean = Object.fromEntries(Object.entries(v).filter(([, x]) => String(x).trim() !== ""));
+    await rpc("nachos_admin_set_secret", { p_table: table, p_id: id, p_secret: Object.keys(clean).length ? clean : null });
+    toast("Login saved (encrypted)."); await reload();
+  }, el("p", { class: "muted small" }, "Stored encrypted in Supabase Vault. Leave all fields empty to remove it."));
+}
+
+function editSource(s) {
+  const isNew = !s;
+  s = s || { kind: "jellyfin", name: "", address: "", epg_url: "", enabled: true };
+  dialog(isNew ? "New source" : `Edit ${s.name}`, [
+    ["kind", "Type", "select", { value: s.kind, options: Object.entries(KINDS) }],
+    ["name", "Name (shown only to you)", "text", s.name],
+    ["address", "Address (server URL, Xtream host; no passwords here)", "text", s.address],
+    ["epg_url", "EPG URL (IPTV only, optional)", "text", s.epg_url],
+  ], async (v) => {
+    if (!v.name.trim()) throw new Error("Give it a name.");
+    if (/[?&](password|pass|token|key)=/i.test(v.address)) throw new Error("The address looks like it contains a secret. Put that in the login instead.");
+    const row = { kind: v.kind, name: v.name.trim(), address: v.address.trim(), epg_url: v.epg_url.trim() };
+    const saved = isNew ? await rest.insert("nachos_sources", row) : (await rest.update("nachos_sources", `id=eq.${s.id}`, row))[0];
+    await reload(); selectedSource = sources.find((x) => x.id === saved.id) || null; render();
+    toast(isNew ? "Source created. Add its shared login if it needs one." : "Saved.");
+  });
+}
+async function renderSource() {
+  const main = $("main"); main.replaceChildren();
+  const s = selectedSource;
+  if (!s) { main.append(el("p", { class: "muted" }, "Choose a source, or create one with + New."),
+    el("div", { class: "note" }, "A source is defined once and can be assigned to many people. Each person can also get their own login for it (in People).")); return; }
+  const users = await rest.get("nachos_assignments", `source_id=eq.${s.id}`).catch(() => []);
+  main.append(el("div", { class: "row" }, el("h1", {}, s.name), el("span", { class: "badge" }, KINDS[s.kind]), el("span", { class: "spacer" }),
+      el("button", { onclick: () => editSource(s) }, "Edit"),
+      needsLogin(s.kind) || s.kind === "subtitle_provider" ? el("button", { onclick: () => credentialDialog("source", s.id, s.kind, `${s.name} — shared login`) }, s.secret_id ? "Edit shared login" : "Add shared login") : null,
+      el("button", { onclick: () => run(async () => { await rest.update("nachos_sources", `id=eq.${s.id}`, { enabled: !s.enabled }); await reload(); }, s.enabled ? "Turned off for everyone." : "Turned on.") }, s.enabled ? "Turn off" : "Turn on"),
+      el("button", { class: "danger", onclick: () => confirm(`Delete ${s.name}? It is removed from ${users.length} people.`) &&
+        run(async () => { await rpc("nachos_admin_delete_source", { p_source: s.id }); selectedSource = null; await reload(); }, "Deleted.") }, "Delete")),
+    el("p", { class: "muted" }, s.address || "No address"),
+    s.epg_url ? el("p", { class: "muted small" }, "EPG: " + s.epg_url) : null,
+    el("h3", {}, `Assigned to ${users.length} ${users.length === 1 ? "person" : "people"}`),
+    el("p", {}, users.map((a) => (people.find((p) => p.user_id === a.account_id) || {}).username || "?").join(", ") || "—"),
+    s.kind === "subtitle_provider" ? el("div", { class: "note" }, "Subtitle providers are used by the backend only (milestone 3); their keys never reach devices.") : null);
+}
+async function renderActivity() {
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Activity"));
+  const [log, errors] = await Promise.all([
+    rest.get("nachos_audit_log", "order=at.desc&limit=100"), rest.get("nachos_device_errors", "order=at.desc&limit=100")]).catch((e) => { toast(msg(e), true); return [[], []]; });
+  const name = (target) => { if (String(target).startsWith("assignment:")) return "a person's own login"; const id = String(target).split(":")[1]; return (people.find((p) => p.user_id === id) || sources.find((s) => s.id === id) || {}).username || (sources.find((s) => s.id === id) || {}).name || target; };
+  const t1 = el("table", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, "Action"), el("th", {}, "On")));
+  log.forEach((l) => t1.append(el("tr", {}, el("td", {}, fmtDate(l.at)), el("td", {}, l.action.replace(/_/g, " ")), el("td", { class: "muted" }, name(l.target)))));
+  const t2 = el("table", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, "Person"), el("th", {}, "Error"), el("th", {}, "Details")));
+  errors.forEach((e) => t2.append(el("tr", {}, el("td", {}, fmtDate(e.at)), el("td", {}, (people.find((p) => p.user_id === e.account_id) || {}).username || "?"), el("td", {}, e.code), el("td", { class: "muted small" }, e.message))));
+  main.append(el("h3", {}, "Your changes"), log.length ? t1 : el("p", { class: "muted" }, "Nothing yet."), el("h3", {}, "Errors reported by apps"), errors.length ? t2 : el("p", { class: "muted" }, "No errors reported."));
+}
+
+// Back after reload in the same tab.
+try {
+  const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+  if (saved?.auth?.access) { cfg = saved.cfg; auth = saved.auth; showApp().catch(() => { signOutLocal(); location.reload(); }); }
+} catch { /* sign in again */ }
+</script>
+</body>
+</html>
