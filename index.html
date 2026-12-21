@@ -143,6 +143,20 @@ const MESSAGES = {
   translation_key_invalid: "Gemini refused the key: check GEMINI_API_KEY (aistudio.google.com → API keys) and that the Generative Language API is allowed for it.",
   translation_model_unavailable: "None of the Gemini models answered. Set NACHOS_AI_MODEL to a current model name (e.g. gemini-2.5-flash).",
   translation_busy: "Gemini's free limit is busy right now; try again in a minute.", server_not_configured: "The server function is missing its keys.",
+  // #8 Every error the two functions can return, in plain words.
+  account_disabled: "This account is turned off.", not_allowed: "This account or TV isn't allowed (turned off, or signed out in People).",
+  not_signed_in: "Your sign-in ended. Sign in again.", too_many_attempts: "Too many tries. Wait 15 minutes and try again.",
+  bad_request: "The request was incomplete.", bad_code: "That code isn't valid.", code_expired: "That code expired. Open the QR again on the TV.",
+  code_used: "That code was already used.", bad_imdb: "That isn't an IMDb id (tt1234567).", bad_language: "Unknown language.",
+  bad_file: "That subtitle file id isn't valid.", file_too_big: "The file is too big (subtitles are at most 2 MB).",
+  no_subtitle_in_archive: "The archive had no subtitle file in it.", not_a_subtitle: "That isn't a subtitle file (SRT, VTT or ASS).",
+  not_found: "Not found.", not_ready: "Not ready yet; try again shortly.", provider_failed: "The subtitle site didn't answer. Try again later.",
+  provider_not_configured: "That subtitle site has no key set (Edge Functions → subtitles → Secrets).",
+  source_too_big: "The subtitle is too long to translate.", source_unusable: "No usable Arabic or English subtitle was found to translate from.",
+  translation_failed: "The AI translation didn't come out right. Try again later.",
+  server_error: "Something went wrong on the server. Try again.", server_login_rejected: "The media server refused the saved user name or password.",
+  server_redirects: "The media server address redirects; use the final address.", server_unreachable: "The media server can't be reached from the internet.",
+  unknown_action: "The deployed function is older than this dashboard. Redeploy it (Settings shows which).",
 };
 const msg = (e) => MESSAGES[e?.message] || e?.message || "Something went wrong.";
 
@@ -177,7 +191,10 @@ async function request(method, path, body, extraHeaders = {}) {
 const rest = {
   get: (table, query = "") => request("GET", `/rest/v1/${table}${query ? "?" + query : ""}`),
   insert: (table, row) => request("POST", `/rest/v1/${table}`, row, { Prefer: "return=representation" }).then((r) => r[0]),
-  update: (table, match, row) => request("PATCH", `/rest/v1/${table}?${match}`, row, { Prefer: "return=representation" }),
+  // #19 Many rows in one request.
+  insertMany: (table, rows) => rows.length ? request("POST", `/rest/v1/${table}`, rows, { Prefer: "return=minimal" }) : Promise.resolve(null),
+  update: (table, match, row) => request("PATCH", `/rest/v1/${table}?${match}`, row, { Prefer: "return=representation" })
+    .then((r) => { if (table === "nachos_settings" && Array.isArray(r) && r[0]) settingsCache = r[0]; return r; }),
   remove: (table, match) => request("DELETE", `/rest/v1/${table}?${match}`),
 };
 const rpc = (name, args = {}) => request("POST", `/rest/v1/rpc/${name}`, args);
@@ -187,7 +204,7 @@ async function run(action, ok) {
 }
 
 // ───────────── Sign in ─────────────
-$("sbUrl").value = localStorage.getItem("nachosDashUrl") || "https://eifmppyuilpxrcpplgvu.supabase.co";
+$("sbUrl").value = localStorage.getItem("nachosDashUrl") || "";
 $("sbKey").value = localStorage.getItem("nachosDashKey") || "";
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault(); $("loginError").textContent = ""; $("loginBtn").disabled = true;
@@ -242,7 +259,14 @@ function render() {
   const side = $("sideContent"); side.replaceChildren();
   if (tab === "people") {
     side.append(el("div", { class: "row" },
-      el("input", { placeholder: "Search people", value: filter, oninput: (e) => { filter = e.target.value.toLowerCase(); render(); }, style: "flex:1" }),
+      el("input", { id: "peopleSearch", placeholder: "Search people", value: filter, style: "flex:1", oninput: (e) => {
+        // #1 The list is redrawn; the search box keeps focus and the cursor where it was.
+        filter = e.target.value.toLowerCase();
+        const at = e.target.selectionStart;
+        render();
+        const box = document.getElementById("peopleSearch");
+        if (box) { box.focus(); try { box.setSelectionRange(at, at); } catch (_) {} }
+      } }),
       el("button", { class: "primary", onclick: newPerson }, "+ New")));
     for (const p of people.filter((p) => !filter || (p.username + " " + p.display_name).toLowerCase().includes(filter))) {
       side.append(el("div", { class: "item" + (selected?.user_id === p.user_id ? " on" : ""), onclick: () => { selected = p; render(); if (innerWidth <= 860) $("main").scrollIntoView({ behavior: "smooth" }); } },
@@ -380,7 +404,10 @@ async function renderPerson() {
 function isPrivateAddress(address) {
   try {
     const host = new URL(/^https?:/i.test(address) ? address : "http://" + address).hostname;
-    return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)/.test(host) || host === "localhost" || host.endsWith(".local") || host.endsWith(".lan");
+    const h = host.replace(/^\[|\]$/g, "").toLowerCase();
+    return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h) // incl. 100.64/10 (Tailscale, CGNAT)
+      || h === "::1" || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h) // IPv6 loopback, private (fc00::/7) and link-local
+      || h === "localhost" || h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".ts.net");
   } catch { return false; }
 }
 const needsLogin = (kind) => ["jellyfin", "emby", "iptv_xtream", "iptv_m3u", "stremio_addon"].includes(kind);
@@ -551,9 +578,38 @@ async function renderProfiles(p, box) {
 }
 
 // ───────────── Settings (v6) ─────────────
+// One copy of the settings for every tab, read again whenever a tab opens and after each save,
+// so a key added in Settings is used by the Home and Subtitles tabs straight away.
+let settingsCache = null;
+async function loadSettings() {
+  settingsCache = (await rest.get("nachos_settings", "id=eq.1"))[0] || {};
+  return settingsCache;
+}
+
+/** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
+const EXPECTED_FUNCTIONS = "v24";
+function functionsBox() {
+  const box = el("div", { class: "row" });
+  const one = async (name) => {
+    const badge = el("span", { class: "badge" }, `${name}: checking…`);
+    box.append(badge);
+    try {
+      const r = await request("POST", `/functions/v1/${name}`, { action: "version" });
+      const ok = r?.version === EXPECTED_FUNCTIONS;
+      badge.className = "badge " + (ok ? "ok" : "warn");
+      badge.textContent = ok ? `${name}: up to date (${r.version})` : `${name}: ${r?.version || "old version"}. Redeploy it from the latest backend zip.`;
+    } catch (e) {
+      badge.className = "badge off";
+      badge.textContent = e.message === "unknown_action" ? `${name}: old version. Redeploy it from the latest backend zip.` : `${name}: not reachable (${msg(e)})`;
+    }
+  };
+  one("nachos"); one("subtitles");
+  return box;
+}
+
 async function renderSettings() {
-  const main = $("main"); main.replaceChildren(el("h1", {}, "Settings"));
-  const st = (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {};
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Settings"), functionsBox());
+  const st = await loadSettings().catch(() => ({}));
   const tmdb = el("input", { value: st.tmdb_key || "", placeholder: "TMDB API key (v3)", autocomplete: "off" });
   const link = el("input", { value: st.link_page || "", placeholder: "https://<you>.github.io/nachos-android/link.html" });
   const poster = el("input", { value: st.poster_pattern || "", placeholder: "https://…/{imdb_id}…  (empty = BetterPosters)" });
@@ -587,7 +643,7 @@ async function renderSettings() {
   main.append(el("h3", {}, "Hebrew AI subtitles"),
     el("p", { class: "muted small" }, "When a title has no Hebrew subtitle, the apps translate an English one with Google Gemini (the GEMINI_API_KEY secret of the subtitles function). Check here that the key works."),
     el("div", { class: "row" }, el("button", { onclick: () => run(async () => {
-      const r = await request("POST", "/functions/v1/subtitles?check=translation", {});
+      const r = await request("POST", "/functions/v1/subtitles", { action: "admin_check_translation" });
       toast(r.lines ? `Translation works (${r.lines} of ${r.of} test lines): "${r.sample}"` : `Translation works: "${r.sample}"`);
     }) }, "Test translation")));
   const tgId = el("input", { value: st.telegram_api_id || "", placeholder: "api_id (numbers)", autocomplete: "off", inputmode: "numeric" });
@@ -600,7 +656,7 @@ async function renderSettings() {
     el("div", { class: "row" }, el("button", { class: "primary", onclick: () => run(async () => {
       const id = tgId.value.trim(), hash = tgHash.value.trim();
       if (id && !/^[0-9]{3,12}$/.test(id)) throw new Error("The api_id is a number.");
-      if (hash && !/^[0-9a-fA-F]{16,64}$/.test(hash)) throw new Error("The api_hash is 32 letters and digits.");
+      if (hash && !/^[0-9a-fA-F]{32}$/.test(hash)) throw new Error("The api_hash is exactly 32 characters (0–9 and a–f), as shown on my.telegram.org.");
       if ((id && !hash) || (!id && hash)) throw new Error("Fill in both the api_id and the api_hash (or neither).");
       await rest.update("nachos_settings", "id=eq.1", { telegram_api_id: id, telegram_api_hash: hash, telegram_sub_channels: tgChannels.value.trim().slice(0, 2000) });
     }, "Saved. TVs pick it up within minutes.") }, "Save")));
@@ -648,7 +704,7 @@ function defaultLayout() {
 const layoutJson = (l) => JSON.stringify({ rows: (l?.rows || []).map(({ _open, ...r }) => r) });
 
 async function tmdbGet(path, params = {}) {
-  const key = homeState?.st?.tmdb_key;
+  const key = settingsCache?.tmdb_key || (await loadSettings().catch(() => ({}))).tmdb_key;
   if (!key) throw new Error("Add the TMDB key in Settings first.");
   const q = new URLSearchParams({ api_key: key, ...params });
   const r = await fetch(`https://api.themoviedb.org/3/${path}?${q}`);
@@ -658,7 +714,7 @@ async function tmdbGet(path, params = {}) {
 
 async function renderHome() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "muted" }, "Loading…"));
-  const st = (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {};
+  const st = await loadSettings().catch(() => ({}));
   const published = st.home_layout && Array.isArray(st.home_layout.rows) ? st.home_layout : null;
   const draft = JSON.parse(JSON.stringify(st.home_layout_draft?.rows ? st.home_layout_draft : published || defaultLayout()));
   homeState = { st, draft, published };
@@ -841,7 +897,7 @@ const LANG_NAMES = { he: "Hebrew", en: "English", ar: "Arabic" };
 
 async function renderSubtitles() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Subtitles"));
-  if (!homeState?.st) homeState = { st: (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {} };
+  await loadSettings().catch(() => null);
   const q = el("input", { placeholder: "Movie or show name", style: "flex:1" });
   const found = el("div");
   const go = async () => {
@@ -1044,7 +1100,10 @@ function avatarsBox(st) {
         if (f.size > 1048576) throw new Error(`${f.name} is over 1 MB.`);
         status.textContent = `Uploading ${i + 1} of ${files.length}…`;
         await uploadFile(AVATAR_BUCKET, path, f);
-        list.push({ id: `p_${group}_${base}`.slice(0, 80), name: base.replace(/_/g, " "), category: AVATAR_GROUPS[group] || group, path });
+        // #9 The extension is part of the id, so cat.png and cat.webp in one folder stay two pictures.
+        const ext = f.name.split(".").pop().toLowerCase();
+        if (list.some((x) => x.path === path)) continue;
+        list.push({ id: `p_${group}_${base}_${ext}`.slice(0, 80), name: base.replace(/_/g, " "), category: AVATAR_GROUPS[group] || group, path });
       }
       await rest.update("nachos_settings", "id=eq.1", { avatars: list });
       status.textContent = "";
@@ -1078,7 +1137,7 @@ async function addAddonToEveryone(name, url) {
     if (!src) src = await rest.insert("nachos_sources", { kind: "stremio_addon", name, address: url });
     else if (src.address !== url) await rest.update("nachos_sources", `id=eq.${src.id}`, { address: url });
     const have = new Set((await rest.get("nachos_assignments", `source_id=eq.${src.id}`)).map((a) => a.account_id));
-    for (const p of people) if (!have.has(p.user_id)) await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: src.id });
+    await rest.insertMany("nachos_assignments", people.filter((p) => !have.has(p.user_id)).map((p) => ({ account_id: p.user_id, source_id: src.id })));
     await reload();
   }, `${name} added for everyone. TVs show it within minutes.`);
 }
@@ -1105,7 +1164,7 @@ function streamgramBox() {
       else await rest.update("nachos_sources", `id=eq.${s2.id}`, { address: shown });
       await rpc("nachos_admin_set_secret", { p_table: "source", p_id: s2.id, p_secret: { url: u } });
       const have = new Set((await rest.get("nachos_assignments", `source_id=eq.${s2.id}`)).map((a) => a.account_id));
-      for (const p of people) if (!have.has(p.user_id)) await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: s2.id });
+      await rest.insertMany("nachos_assignments", people.filter((p) => !have.has(p.user_id)).map((p) => ({ account_id: p.user_id, source_id: s2.id })));
       await reload(); // reload() draws the settings again (a second call drew them twice)
     }, "StreamGram added for everyone. TVs show it within minutes.") }, src ? "Replace and add to everyone" : "Add to everyone")),
     parsedWarning());
