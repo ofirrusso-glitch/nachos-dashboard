@@ -525,6 +525,7 @@ async function renderSettings() {
   const st = (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {};
   const tmdb = el("input", { value: st.tmdb_key || "", placeholder: "TMDB API key (v3)", autocomplete: "off" });
   const link = el("input", { value: st.link_page || "", placeholder: "https://<you>.github.io/nachos-android/link.html" });
+  const poster = el("input", { value: st.poster_pattern || "", placeholder: "https://…/{imdb_id}…  (empty = BetterPosters)" });
   main.append(
     el("h3", {}, "Movie data (TMDB)"),
     el("p", { class: "muted small" }, "Titles, descriptions, cast photos and posters in each person's app language, Home rows and collections. Free key: themoviedb.org → Settings → API. TMDB keys are made for apps; anyone with the app can read it."),
@@ -532,16 +533,119 @@ async function renderSettings() {
     el("h3", {}, "QR sign-in page"),
     el("p", { class: "muted small" }, "The page a phone opens when it scans the QR code on a TV (link.html from the app's GitHub repository, published with GitHub Pages). Empty = the app's built-in address."),
     link,
+    el("h3", {}, "Poster style"),
+    el("p", { class: "muted small" }, "The address posters come from, with {imdb_id} (or {tmdb_id}) where the title goes. Empty = BetterPosters. For Hebrew posters with ratings and award badges, build an address with a PostersPlus instance's configurator (choose Hebrew) and paste it here."),
+    poster,
     el("div", { class: "row", style: "margin-top:12px" }, el("button", { class: "primary", onclick: () => run(async () => {
       const page = link.value.trim();
       if (page && !page.startsWith("https://")) throw new Error("The QR page must start with https://");
-      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdb.value.trim(), link_page: page });
+      const pattern = poster.value.trim();
+      if (pattern && (!pattern.startsWith("https://") || !/\{(imdb_id|tmdb_id)\}/.test(pattern))) throw new Error("The poster address must start with https:// and contain {imdb_id} or {tmdb_id}.");
+      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdb.value.trim(), link_page: page, poster_pattern: pattern });
     }, "Saved. Apps pick it up within minutes.") }, "Save")));
   main.append(el("h3", {}, "Israeli TV (Kan, Reshet 13, Keshet 12)"),
     el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (including Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It links to the broadcasters' own free services and hosts no video. Kan and Reshet work right away; Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
     el("div", { class: "row" }, el("button", { class: "primary", onclick: () => addAddonToEveryone("Israel TV", ISRAEL_TV_ADDON) }, "Add to everyone"),
       el("span", { class: "muted small" }, ISRAEL_TV_ADDON)));
+  main.append(el("h3", {}, "Collections and Home"), collectionsBox(st));
+  main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
   main.append(el("h3", {}, "Telegram source"), telegramBox());
+}
+
+// ───────────── Collections and Home (v10) ─────────────
+function collectionsBox(st) {
+  const box = el("div");
+  const have = Array.isArray(st.collections) ? st.collections : [];
+  const folders = have.reduce((n, c) => n + (c.folders || []).length, 0);
+  const addonUrl = el("input", { placeholder: "https://…/manifest.json  (your Xperience add-on address)" });
+  const file = el("input", { type: "file", accept: ".json,.txt,application/json" });
+  box.append(
+    el("p", { class: "muted small" }, "Every app shows these collections instead of the built-in ones: export them from Nuvio or Xperience (Collections → Export) and choose the file here. Their rows come from the add-ons they name, so add those add-ons for everyone too. When an Xperience add-on with Home rows is added, Home shows its rows (For You, Top 100 Today, Trending…) instead of the built-in ones; kids profiles keep the children's rows."),
+    el("p", { class: "small" }, have.length ? `In use: ${have.length} collections, ${folders} cards.` : "In use: the built-in collections."),
+    el("div", { class: "row" }, file,
+      el("button", { class: "primary", onclick: () => run(async () => {
+        const f = file.files[0]; if (!f) throw new Error("Choose the collections file first.");
+        const list = parseCollections(await f.text());
+        await rest.update("nachos_settings", "id=eq.1", { collections: list });
+        renderSettings();
+      }, "Collections saved. The TVs switch to them within minutes.") }, "Use these collections"),
+      have.length ? el("button", { onclick: () => run(async () => {
+        if (!confirm("Go back to the built-in collections on every TV?")) return;
+        await rest.update("nachos_settings", "id=eq.1", { collections: [] });
+        renderSettings();
+      }, "Back to the built-in collections.") }, "Use the built-in ones") : null),
+    el("label", { style: "margin-top:12px;display:block" }, "Add-on for collections and Home"),
+    el("div", { class: "row" }, addonUrl, el("button", { class: "primary", onclick: () => {
+      const url = addonUrl.value.trim();
+      if (!/^https:\/\/.+\/manifest\.json(\?.*)?$/.test(url)) { toast("The add-on address must start with https:// and end with /manifest.json", true); return; }
+      addAddonToEveryone("Xperience", url);
+    } }, "Add to everyone")));
+  return box;
+}
+function parseCollections(text) {
+  let list;
+  try { list = JSON.parse(text); } catch { throw new Error("That file is not JSON."); }
+  if (!Array.isArray(list) || !list.length) throw new Error("The file should hold a list of collections.");
+  for (const c of list) {
+    if (!c || typeof c.id !== "string" || typeof c.title !== "string" || !Array.isArray(c.folders)) throw new Error("A collection is missing its id, title or cards.");
+    for (const f of c.folders) {
+      const src = f.sources || f.catalogSources;
+      if (typeof f.id !== "string" || typeof f.title !== "string" || !Array.isArray(src)) throw new Error(`Card "${f.title || "?"}" in "${c.title}" is missing its id, title or rows.`);
+    }
+  }
+  if (new Blob([JSON.stringify(list)]).size > 2_500_000) throw new Error("The file is too large (over 2.5 MB).");
+  return list;
+}
+
+// ───────────── Profile pictures (v10) ─────────────
+const AVATAR_BUCKET = "nachos-avatars";
+const AVATAR_GROUPS = { classics: "קלאסיקות", animation: "אנימציה", pixar: "פיקסאר", marvel: "מארוול", "star-wars": "מלחמת הכוכבים",
+  tv: "טלוויזיה", kids: "ילדים", muppets: "החבובות", xmen: "אקס-מן", natgeo: "נשיונל ג׳יאוגרפיק", simpsons: "משפחת סימפסון", avatar: "אווטאר" };
+function avatarsBox(st) {
+  const box = el("div");
+  const have = Array.isArray(st.avatars) ? st.avatars : [];
+  const pick = el("input", { type: "file", multiple: true, accept: "image/webp,image/png,image/jpeg" });
+  pick.setAttribute("webkitdirectory", "");
+  const status = el("span", { class: "muted small" });
+  box.append(
+    el("p", { class: "muted small" }, "Pictures people choose for their profiles. Choose a folder with one subfolder per group (for example classics/, pixar/, marvel/); each file is one picture, at most 1 MB (square WebP or PNG, about 256×256, is best). They are kept in your Supabase storage, not in the app or its public repository."),
+    el("p", { class: "small" }, have.length ? `In use: ${have.length} pictures.` : "In use: the app's own pictures."),
+    el("div", { class: "row" }, pick, el("button", { class: "primary", onclick: () => run(async () => {
+      const files = [...pick.files].filter((f) => /\.(webp|png|jpe?g)$/i.test(f.name));
+      if (!files.length) throw new Error("Choose a folder with pictures first.");
+      const list = [];
+      for (const [i, f] of files.entries()) {
+        const parts = (f.webkitRelativePath || f.name).split("/");
+        const group = (parts.length > 2 ? parts[parts.length - 2] : "pictures").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "pictures";
+        const base = f.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_|_$/g, "") || `p${i}`;
+        const path = `${group}/${base}.${f.name.split(".").pop().toLowerCase()}`;
+        if (f.size > 1048576) throw new Error(`${f.name} is over 1 MB.`);
+        status.textContent = `Uploading ${i + 1} of ${files.length}…`;
+        await uploadFile(AVATAR_BUCKET, path, f);
+        list.push({ id: `p_${group}_${base}`.slice(0, 80), name: base.replace(/_/g, " "), category: AVATAR_GROUPS[group] || group, path });
+      }
+      await rest.update("nachos_settings", "id=eq.1", { avatars: list });
+      status.textContent = "";
+      renderSettings();
+    }, "Pictures saved. The TVs show them after their next start.") }, "Upload and use"),
+      have.length ? el("button", { onclick: () => run(async () => {
+        if (!confirm("Go back to the app's own pictures? (The uploaded files stay in storage.)")) return;
+        await rest.update("nachos_settings", "id=eq.1", { avatars: [] });
+        renderSettings();
+      }, "Back to the app's own pictures.") }, "Use the app's own") : null),
+    status);
+  return box;
+}
+async function uploadFile(bucket, path, file) {
+  await refreshIfNeeded();
+  const r = await fetch(`${cfg.url}/storage/v1/object/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`, {
+    method: "POST",
+    headers: { apikey: cfg.key, Authorization: `Bearer ${auth.access}`, "x-upsert": "true", "Content-Type": file.type || "image/webp" },
+    body: file });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(`${path}: ${d.message || d.error || "HTTP " + r.status}${r.status === 404 || /bucket/i.test(d.message || "") ? " (run the latest 01_nachos_schema.sql first)" : ""}`);
+  }
 }
 
 const ISRAEL_TV_ADDON = "https://israel-tv.israeltv2.workers.dev/manifest.json";
