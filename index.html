@@ -587,6 +587,7 @@ async function renderSettings() {
   main.append(el("h3", {}, "Collections and Home"), collectionsBox(st));
   main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
   main.append(el("h3", {}, "Telegram (StreamGram)"), streamgramBox());
+  main.append(el("h3", {}, "SubsZone (Hebrew subtitles)"), subszoneBox());
 }
 
 // ───────────── Collections and Home (v10) ─────────────
@@ -714,12 +715,43 @@ function streamgramBox() {
       await rpc("nachos_admin_set_secret", { p_table: "source", p_id: s2.id, p_secret: { url: u } });
       const have = new Set((await rest.get("nachos_assignments", `source_id=eq.${s2.id}`)).map((a) => a.account_id));
       for (const p of people) if (!have.has(p.user_id)) await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: s2.id });
-      await reload(); renderSettings();
+      await reload(); // reload() draws the settings again (a second call drew them twice)
     }, "StreamGram added for everyone. TVs show it within minutes.") }, src ? "Replace and add to everyone" : "Add to everyone")),
     parsedWarning());
   function parsedWarning() {
     return el("p", { class: "muted small" }, "Every TV receives this address so it can play; anyone who takes it out of a TV can search your Telegram through it. Keep StreamGram's admin password on, and change the account link in StreamGram if it ever leaks.");
   }
+  return box;
+}
+
+const SUBSZONE_NAME = "SubsZone (Hebrew subtitles)";
+/**
+ * SubsZone's own Stremio add-on (github.com/SubsZone/subszone-stremio-addon): Hebrew subtitles
+ * matched by IMDb id and ranked against the video file name. Its address holds a personal
+ * installation token from the owner's SubsZone account, so it is kept as a secret like StreamGram's.
+ */
+function subszoneBox() {
+  const box = el("div");
+  const src = sources.find((x) => x.kind === "stremio_addon" && x.name === SUBSZONE_NAME);
+  const url = el("input", { type: "password", autocomplete: "off", placeholder: "https://…/i/<token>/manifest.json" });
+  box.append(
+    el("p", { class: "muted small" }, "Hebrew subtitles from SubsZone next to Ktuvit, Wizdom and the others, on every TV. Sign in at subszone.net/stremio, create a personal installation link, and paste it here (the stremio:// link works too)."),
+    el("p", { class: "small" }, src ? `Connected: ${src.address} (the personal link is stored as a secret).` : "Not connected."),
+    el("div", { class: "row" }, url, el("button", { class: "primary", onclick: () => run(async () => {
+      let u = url.value.trim().replace(/^stremio:\/\//i, "https://");
+      let parsed; try { parsed = new URL(u); } catch { throw new Error("Paste the whole installation link."); }
+      if (parsed.protocol !== "https:" || !/\/i\/[^/]+\/manifest\.json$/.test(parsed.pathname)) throw new Error("The link should end with /i/<token>/manifest.json");
+      u = parsed.toString();
+      const shown = `${parsed.protocol}//${parsed.host}`;
+      let s2 = sources.find((x) => x.kind === "stremio_addon" && x.name === SUBSZONE_NAME);
+      if (!s2) s2 = await rest.insert("nachos_sources", { kind: "stremio_addon", name: SUBSZONE_NAME, address: shown });
+      else await rest.update("nachos_sources", `id=eq.${s2.id}`, { address: shown });
+      await rpc("nachos_admin_set_secret", { p_table: "source", p_id: s2.id, p_secret: { url: u } });
+      const have = new Set((await rest.get("nachos_assignments", `source_id=eq.${s2.id}`)).map((a) => a.account_id));
+      for (const p of people) if (!have.has(p.user_id)) await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: s2.id });
+      await reload(); // reload() draws the settings again (a second call drew them twice)
+    }, "SubsZone added for everyone. TVs show it within minutes.") }, src ? "Replace and add to everyone" : "Add to everyone")),
+    el("p", { class: "muted small" }, "The link is tied to your SubsZone account: every TV uses it, and SubsZone counts downloads to your account. If it ever leaks, create a new link at SubsZone and paste it here."));
   return box;
 }
 
