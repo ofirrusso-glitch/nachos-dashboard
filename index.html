@@ -568,7 +568,7 @@ async function renderSettings() {
     el("p", { class: "muted small" }, "When a title has no Hebrew subtitle, the apps translate an English one with Google Gemini (the GEMINI_API_KEY secret of the subtitles function). Check here that the key works."),
     el("div", { class: "row" }, el("button", { onclick: () => run(async () => {
       const r = await request("POST", "/functions/v1/subtitles?check=translation", {});
-      toast(`Translation works: "${r.sample}"`);
+      toast(r.lines ? `Translation works (${r.lines} of ${r.of} test lines): "${r.sample}"` : `Translation works: "${r.sample}"`);
     }) }, "Test translation")));
   main.append(el("h3", {}, "Collections and Home"), collectionsBox(st));
   main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
