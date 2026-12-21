@@ -570,6 +570,20 @@ async function renderSettings() {
       const r = await request("POST", "/functions/v1/subtitles?check=translation", {});
       toast(r.lines ? `Translation works (${r.lines} of ${r.of} test lines): "${r.sample}"` : `Translation works: "${r.sample}"`);
     }) }, "Test translation")));
+  const tgId = el("input", { value: st.telegram_api_id || "", placeholder: "api_id (numbers)", autocomplete: "off", inputmode: "numeric" });
+  const tgHash = el("input", { value: st.telegram_api_hash || "", placeholder: "api_hash", autocomplete: "off" });
+  const tgChannels = el("textarea", { rows: 3, placeholder: "Public subtitle channels, e.g. @channel_one, t.me/channel_two" }, st.telegram_sub_channels || "");
+  main.append(el("h3", {}, "Telegram subtitles (on the TVs)"),
+    el("p", { class: "muted small" }, "Each TV signs in to your Telegram account with a QR code (Settings → Nachos account → Telegram subtitles) and searches these channels, and the chats the account is in, for subtitle files. Nothing goes through a server. Get the api_id and api_hash at my.telegram.org → API development tools (the same ones StreamGram uses). They are sent to every app, like the TMDB key: they identify the app to Telegram, they are not a login."),
+    el("label", {}, "Telegram api_id", tgId), el("label", {}, "Telegram api_hash", tgHash),
+    el("label", {}, "Subtitle channels", tgChannels),
+    el("div", { class: "row" }, el("button", { class: "primary", onclick: () => run(async () => {
+      const id = tgId.value.trim(), hash = tgHash.value.trim();
+      if (id && !/^[0-9]{3,12}$/.test(id)) throw new Error("The api_id is a number.");
+      if (hash && !/^[0-9a-fA-F]{16,64}$/.test(hash)) throw new Error("The api_hash is 32 letters and digits.");
+      if ((id && !hash) || (!id && hash)) throw new Error("Fill in both the api_id and the api_hash (or neither).");
+      await rest.update("nachos_settings", "id=eq.1", { telegram_api_id: id, telegram_api_hash: hash, telegram_sub_channels: tgChannels.value.trim().slice(0, 2000) });
+    }, "Saved. TVs pick it up within minutes.") }, "Save")));
   main.append(el("h3", {}, "Collections and Home"), collectionsBox(st));
   main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
   main.append(el("h3", {}, "Telegram (StreamGram)"), streamgramBox());
