@@ -124,7 +124,11 @@ const MESSAGES = {
   bad_credentials: "Wrong name or password.", not_admin: "This account is not a Nachos admin.", username_taken: "That name is taken.",
   bad_username: "Names: 2–32 characters, lowercase letters, digits, dot, dash or underscore.", weak_password: "Passwords need 8–72 characters.",
   email_domain_rejected: "Supabase refused the internal email domain; see the setup guide (NACHOS_EMAIL_DOMAIN).",
-  cannot_change_self: "You cannot do this to your own account.", server_not_configured: "The server function is missing its keys.",
+  cannot_change_self: "You cannot do this to your own account.",
+  translation_not_configured: "The subtitles function has no GEMINI_API_KEY secret (Edge Functions → subtitles → Secrets).",
+  translation_key_invalid: "Gemini refused the key: check GEMINI_API_KEY (aistudio.google.com → API keys) and that the Generative Language API is allowed for it.",
+  translation_model_unavailable: "None of the Gemini models answered. Set NACHOS_AI_MODEL to a current model name (e.g. gemini-2.5-flash).",
+  translation_busy: "Gemini's free limit is busy right now; try again in a minute.", server_not_configured: "The server function is missing its keys.",
 };
 const msg = (e) => MESSAGES[e?.message] || e?.message || "Something went wrong.";
 
@@ -413,9 +417,17 @@ function newPerson() {
     }, el("p", { class: "muted small" }, "They sign in with the name and password only. Write the password down now; it is not shown again."));
 }
 function passwordDialog(p) {
-  dialog(`New password for ${p.username}`, [["password", "Password", "text", randomPassword()]], async (v) => {
-    await fn("admin_set_password", { userId: p.user_id, password: v.password }); toast("Password set.");
-  });
+  dialog(`New password for ${p.username}`, [
+    ["password", "New password (8–72 characters; give it to them)", "text", randomPassword()],
+    ["signout", "Also sign them out of their TVs (they sign in again with the new password)", "checkbox", true],
+  ], async (v) => {
+    const password = String(v.password || "");
+    if (password.length < 8 || password.length > 72) throw new Error("Passwords need 8–72 characters.");
+    await fn("admin_set_password", { userId: p.user_id, password });
+    if (v.signout) await rpc("nachos_admin_revoke_devices", { p_account: p.user_id, p_device: null });
+    await reload();
+    toast(v.signout ? "Password changed and their TVs signed out." : "Password changed.");
+  }, el("p", { class: "muted small" }, "Write the new password down now; it is not shown again. TVs already signed in stay signed in unless you sign them out."));
 }
 async function credentialDialog(table, id, kind, title) {
   let current = {};
@@ -552,6 +564,12 @@ async function renderSettings() {
     el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (including Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It links to the broadcasters' own free services and hosts no video. Kan and Reshet work right away; Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
     el("div", { class: "row" }, el("button", { class: "primary", onclick: () => addAddonToEveryone("Israel TV", ISRAEL_TV_ADDON) }, "Add to everyone"),
       el("span", { class: "muted small" }, ISRAEL_TV_ADDON)));
+  main.append(el("h3", {}, "Hebrew AI subtitles"),
+    el("p", { class: "muted small" }, "When a title has no Hebrew subtitle, the apps translate an English one with Google Gemini (the GEMINI_API_KEY secret of the subtitles function). Check here that the key works."),
+    el("div", { class: "row" }, el("button", { onclick: () => run(async () => {
+      const r = await request("POST", "/functions/v1/subtitles?check=translation", {});
+      toast(`Translation works: "${r.sample}"`);
+    }) }, "Test translation")));
   main.append(el("h3", {}, "Collections and Home"), collectionsBox(st));
   main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
   main.append(el("h3", {}, "Telegram (StreamGram)"), streamgramBox());
