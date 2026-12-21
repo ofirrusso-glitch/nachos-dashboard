@@ -41,6 +41,18 @@
   dialog::backdrop { background:rgba(0,0,0,.6); }
   .note { background:#1d1a10; border:1px solid #4a3d16; color:#f0d79a; border-radius:10px; padding:10px 12px; font-size:13px; margin-top:10px; }
   code { background:#232327; padding:1px 5px; border-radius:5px; }
+  .homeRow { cursor:grab; } .homeRow.dragging { opacity:.4; } .homeRow.dropTarget { border-color:var(--blue); } .homeRow.hiddenRow { opacity:.55; }
+  .handle { color:var(--muted); cursor:grab; user-select:none; padding:0 4px; }
+  .posters { display:flex; gap:8px; overflow-x:auto; padding:8px 0; }
+  .poster { position:relative; flex:0 0 auto; width:74px; height:111px; border-radius:8px; overflow:hidden; background:#2b2b31; }
+  .poster img { width:100%; height:100%; object-fit:cover; display:block; } .poster .noimg { font-size:11px; padding:6px; color:var(--muted); }
+  .poster .x { position:absolute; top:3px; right:3px; padding:0 6px; line-height:18px; border-radius:6px; background:rgba(0,0,0,.7); }
+  .subPre { white-space:pre-wrap; max-height:360px; overflow:auto; background:#141416; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:13px; direction:auto; unicode-bidi:plaintext; }
+  details.group { background:var(--raised); border:1px solid var(--line); border-radius:12px; padding:4px 14px; margin-top:10px; }
+  details.group > summary { cursor:pointer; padding:10px 0; font-weight:600; list-style:none; } details.group > summary::-webkit-details-marker { display:none; }
+  details.group > summary::before { content:"▸ "; color:var(--muted); } details.group[open] > summary::before { content:"▾ "; }
+  details.group[open] { padding-bottom:14px; }
+  #main .loading { color:var(--muted); }
   /* Phones and narrow windows: list on top, details below, one column forms, scrollable tables. */
   @media (max-width: 860px) {
     #app { grid-template-columns: 1fr; height: auto; padding: 10px; gap: 10px; }
@@ -78,8 +90,10 @@
     <div class="row" style="margin-top:12px">
       <button class="tab on" data-tab="people">People</button>
       <button class="tab" data-tab="sources">Sources</button>
-      <button class="tab" data-tab="activity">Activity</button>
+      <button class="tab" data-tab="home">Home screen</button>
+      <button class="tab" data-tab="subtitles">Subtitles</button>
       <button class="tab" data-tab="settings">Settings</button>
+      <button class="tab" data-tab="activity">Activity</button>
     </div>
     <div id="sideContent" style="margin-top:12px"></div>
   </aside>
@@ -246,8 +260,14 @@ function render() {
         s.enabled ? el("span", { class: "badge ok" }, "On") : el("span", { class: "badge off" }, "Off")));
     }
     renderSource();
+  } else if (tab === "home") {
+    side.append(el("p", { class: "muted small" }, "The Home screen every TV shows: rows, their order, names and contents, and the collections between them. Work on a draft, preview it, then publish it to everyone."));
+    renderHome();
+  } else if (tab === "subtitles") {
+    side.append(el("p", { class: "muted small" }, "Pick a movie or an episode, compare subtitles from every provider with how well each matches the video, preview them, and add your own. A default subtitle is picked first on every TV."));
+    renderSubtitles();
   } else if (tab === "settings") {
-    side.append(el("p", { class: "muted small" }, "Settings for every app: movie data, QR sign-in, posters, collections, pictures and Telegram."));
+    side.append(el("p", { class: "muted small" }, "Keys and options for every app, grouped by what they're for. Open a group to change it."));
     renderSettings();
   } else {
     side.append(el("p", { class: "muted small" }, "Admin actions and technical errors reported by apps."));
@@ -584,13 +604,384 @@ async function renderSettings() {
       if ((id && !hash) || (!id && hash)) throw new Error("Fill in both the api_id and the api_hash (or neither).");
       await rest.update("nachos_settings", "id=eq.1", { telegram_api_id: id, telegram_api_hash: hash, telegram_sub_channels: tgChannels.value.trim().slice(0, 2000) });
     }, "Saved. TVs pick it up within minutes.") }, "Save")));
-  main.append(el("h3", {}, "Collections and Home"), collectionsBox(st));
+
   main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
   main.append(el("h3", {}, "Telegram (StreamGram)"), streamgramBox());
   main.append(el("h3", {}, "SubsZone (Hebrew subtitles)"), subszoneBox());
+  groupSections(main);
 }
 
 // ───────────── Collections and Home (v10) ─────────────
+// ───────────── Home screen editor ─────────────
+
+// The rows the apps have built in, in the order the built-in Home uses.
+const HOME_BUILTINS = [
+  ["for_you", "For you", "Personal picks for each profile"],
+  ["because_you_watched", "Because you watched…", "Personal: like the last thing watched"],
+  ["top100_movies", "Top 100 movies today", "TMDB trending today, numbered"],
+  ["top100_series", "Top 100 shows today", "TMDB trending today, numbered"],
+  ["in_theaters", "New in theaters", "TMDB now playing"],
+  ["on_the_air", "New episodes", "TMDB shows on the air"],
+  ["latest_digital", "Latest digital releases", "Newest movies out for streaming"],
+  ["top_movies", "Top rated movies", "TMDB top rated"],
+  ["top_series", "Top rated shows", "TMDB top rated"],
+  ["hidden_gems", "Hidden gems", "Highly rated, less known movies"],
+];
+const HOME_TYPES = {
+  builtin: "Built-in", tmdb: "TMDB list", genre: "Genre", network: "TV network", company: "Studio", recent: "Recently added (your server)", custom: "Hand-picked titles",
+};
+const TMDB_PRESETS = [
+  ["trending/movie/week", "Trending movies (this week)"], ["trending/tv/week", "Trending shows (this week)"],
+  ["movie/popular", "Popular movies"], ["tv/popular", "Popular shows"],
+  ["movie/upcoming", "Coming soon (movies)"], ["tv/airing_today", "Airing today (shows)"],
+];
+const MOVIE_GENRES = [[28, "Action"], [12, "Adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [14, "Fantasy"], [36, "History"], [27, "Horror"], [10402, "Music"], [9648, "Mystery"], [10749, "Romance"], [878, "Science fiction"], [53, "Thriller"], [10752, "War"], [37, "Western"]];
+const TV_GENRES = [[10759, "Action & adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [10762, "Kids"], [9648, "Mystery"], [10764, "Reality"], [10765, "Sci-fi & fantasy"], [10766, "Soap"], [10768, "War & politics"], [37, "Western"]];
+const NETWORKS = [[213, "Netflix"], [2739, "Disney+"], [49, "HBO"], [3186, "Max"], [2552, "Apple TV+"], [1024, "Prime Video"], [453, "Hulu"], [4330, "Paramount+"], [3353, "Peacock"], [174, "AMC"], [88, "FX"], [67, "Showtime"], [318, "Starz"], [4, "BBC One"]];
+
+let homeState = null; // { st, draft: {rows}, published }
+
+const newKey = () => "r" + Math.random().toString(36).slice(2, 9);
+function defaultLayout() {
+  return { rows: HOME_BUILTINS.map(([id, title]) => ({ key: id, type: "builtin", id, title: "", hidden: false })) };
+}
+const layoutJson = (l) => JSON.stringify({ rows: (l?.rows || []).map(({ _open, ...r }) => r) });
+
+async function tmdbGet(path, params = {}) {
+  const key = homeState?.st?.tmdb_key;
+  if (!key) throw new Error("Add the TMDB key in Settings first.");
+  const q = new URLSearchParams({ api_key: key, ...params });
+  const r = await fetch(`https://api.themoviedb.org/3/${path}?${q}`);
+  if (!r.ok) throw new Error(`TMDB HTTP ${r.status}`);
+  return r.json();
+}
+
+async function renderHome() {
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "muted" }, "Loading…"));
+  const st = (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {};
+  const published = st.home_layout && Array.isArray(st.home_layout.rows) ? st.home_layout : null;
+  const draft = JSON.parse(JSON.stringify(st.home_layout_draft?.rows ? st.home_layout_draft : published || defaultLayout()));
+  homeState = { st, draft, published };
+  drawHome();
+}
+
+function drawHome() {
+  const { st, draft, published } = homeState;
+  const main = $("main"); main.replaceChildren();
+  const changed = layoutJson(draft) !== layoutJson(published || null) && !(published == null && layoutJson(draft) === layoutJson(defaultLayout()));
+  main.append(
+    el("div", { class: "row" }, el("h1", {}, "Home screen"), el("span", { class: "spacer" }),
+      published ? el("span", { class: "badge ok" }, `Published ${fmtDate(st.home_layout_published_at)}`) : el("span", { class: "badge" }, "Built-in Home"),
+      changed ? el("span", { class: "badge warn" }, "Draft not published") : null),
+    el("p", { class: "muted small" }, "Drag rows to reorder them. Continue Watching always comes first and stays personal, like For you and Because you watched. Collections (below) are placed between the rows automatically. Titles that aren't on your server are left out on the TVs, so every row only shows what plays."),
+  );
+  const list = el("div", { id: "homeRows" });
+  draft.rows.forEach((r, i) => list.append(homeRowCard(r, i)));
+  if (!draft.rows.length) list.append(el("p", { class: "muted" }, "No rows. Add one below."));
+  const addType = el("select", {},
+    el("option", { value: "" }, "+ Add a row…"),
+    ...HOME_BUILTINS.map(([id, title]) => el("option", { value: "builtin:" + id }, `Built-in: ${title}`)),
+    ...TMDB_PRESETS.map(([path, title]) => el("option", { value: "tmdb:" + path }, title)),
+    el("option", { value: "recent:movie" }, "Recently added movies (your server)"),
+    el("option", { value: "recent:tv" }, "Recently added shows (your server)"),
+    el("option", { value: "genre" }, "Genre…"), el("option", { value: "network" }, "TV network (Netflix, HBO…)…"),
+    el("option", { value: "custom" }, "Hand-picked titles…"));
+  addType.onchange = () => {
+    const v = addType.value; if (!v) return;
+    const [type, arg] = v.split(/:(.*)/s);
+    const row = { key: newKey(), type, title: "", hidden: false, _open: true };
+    if (type === "builtin") { row.id = arg; row.key = arg + "_" + row.key; }
+    if (type === "tmdb") { row.path = arg; row.media = arg.includes("tv") ? "tv" : "movie"; row.title = TMDB_PRESETS.find((p) => p[0] === arg)?.[1] || ""; }
+    if (type === "recent") { row.media = arg; row.title = arg === "tv" ? "Recently added shows" : "Recently added movies"; }
+    if (type === "genre") { row.media = "movie"; row.genre = 28; row.title = "Action movies"; }
+    if (type === "network") { row.media = "tv"; row.network = 213; row.title = "Netflix shows"; }
+    if (type === "custom") { row.media = "mixed"; row.items = []; row.title = "Our picks"; }
+    draft.rows.push(row); drawHome();
+    main.querySelector("#homeRows").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const preview = el("div", { id: "homePreview" });
+  main.append(list,
+    el("div", { class: "row", style: "margin-top:12px" }, addType),
+    el("div", { class: "row", style: "margin-top:14px" },
+      el("button", { onclick: () => run(async () => { await rest.update("nachos_settings", "id=eq.1", { home_layout_draft: JSON.parse(layoutJson(draft)) }); st.home_layout_draft = JSON.parse(layoutJson(draft)); }, "Draft saved (not on the TVs yet).") }, "Save draft"),
+      el("button", { onclick: () => drawPreview(preview) }, "Preview"),
+      el("button", { class: "primary", onclick: () => run(async () => {
+        if (!draft.rows.some((r) => !r.hidden)) throw new Error("Keep at least one row visible.");
+        const layout = { version: new Date().toISOString(), ...JSON.parse(layoutJson(draft)) };
+        const at = new Date().toISOString();
+        await rest.update("nachos_settings", "id=eq.1", { home_layout: layout, home_layout_draft: JSON.parse(layoutJson(draft)), home_layout_published_at: at });
+        st.home_layout = layout; st.home_layout_published_at = at; homeState.published = layout; drawHome();
+      }, "Published. TVs switch to it within minutes.") }, "Publish to everyone"),
+      el("span", { class: "spacer" }),
+      el("button", { onclick: () => { homeState.draft = JSON.parse(JSON.stringify(published || defaultLayout())); drawHome(); } }, "Discard changes"),
+      published ? el("button", { class: "danger", onclick: () => run(async () => {
+        if (!confirm("Go back to the app's built-in Home on every TV?")) return;
+        await rest.update("nachos_settings", "id=eq.1", { home_layout: null, home_layout_published_at: null });
+        st.home_layout = null; homeState.published = null; drawHome();
+      }, "Back to the built-in Home.") }, "Use the built-in Home") : null),
+    preview,
+    el("h3", {}, "Collections"), collectionsBox(st));
+}
+
+function homeRowCard(r, i) {
+  const { draft } = homeState;
+  const builtin = r.type === "builtin" ? HOME_BUILTINS.find((b) => b[0] === r.id) : null;
+  const what = builtin ? builtin[2] : r.type === "tmdb" ? (TMDB_PRESETS.find((p) => p[0] === r.path)?.[1] || r.path)
+    : r.type === "genre" ? `${r.media === "tv" ? "Shows" : "Movies"}: ${(r.media === "tv" ? TV_GENRES : MOVIE_GENRES).find((g) => g[0] === r.genre)?.[1] || r.genre}`
+    : r.type === "network" ? `Shows from ${NETWORKS.find((n) => n[0] === r.network)?.[1] || "network " + r.network}`
+    : r.type === "recent" ? `Newest ${r.media === "tv" ? "shows" : "movies"} on your server`
+    : r.type === "custom" ? `${(r.items || []).length} titles` : r.type;
+  const card = el("div", { class: "card homeRow" + (r.hidden ? " hiddenRow" : ""), draggable: "true" });
+  card.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", String(i)); card.classList.add("dragging"); });
+  card.addEventListener("dragend", () => card.classList.remove("dragging"));
+  card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("dropTarget"); });
+  card.addEventListener("dragleave", () => card.classList.remove("dropTarget"));
+  card.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const from = Number(e.dataTransfer.getData("text/plain"));
+    if (Number.isInteger(from) && from !== i) { const [m] = draft.rows.splice(from, 1); draft.rows.splice(i, 0, m); drawHome(); }
+  });
+  const move = (d) => { const j = i + d; if (j < 0 || j >= draft.rows.length) return; [draft.rows[i], draft.rows[j]] = [draft.rows[j], draft.rows[i]]; drawHome(); };
+  const title = el("input", { value: r.title || "", placeholder: builtin ? builtin[1] + " (app's name)" : "Row name", style: "flex:1; min-width:180px" });
+  title.oninput = () => { r.title = title.value.slice(0, 80); };
+  card.append(el("div", { class: "row" },
+    el("span", { class: "handle", title: "Drag to move" }, "⋮⋮"),
+    title,
+    el("span", { class: "badge" }, HOME_TYPES[r.type] || r.type),
+    el("button", { title: "Up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", onclick: () => move(1) }, "↓"),
+    el("button", { onclick: () => { r.hidden = !r.hidden; drawHome(); } }, r.hidden ? "Show" : "Hide"),
+    ["genre", "network", "custom"].includes(r.type) ? el("button", { onclick: () => { r._open = !r._open; drawHome(); } }, r._open ? "Done" : "Edit") : null,
+    el("button", { class: "danger", onclick: () => { draft.rows.splice(i, 1); drawHome(); } }, "Delete")),
+    el("div", { class: "muted small", style: "margin:4px 0 0 30px" }, what + (r.hidden ? " · hidden" : "")));
+  if (r._open && r.type === "genre") {
+    const media = el("select", {}, el("option", { value: "movie" }, "Movies"), el("option", { value: "tv" }, "Shows"));
+    media.value = r.media === "tv" ? "tv" : "movie";
+    const genre = el("select", {}, ...(media.value === "tv" ? TV_GENRES : MOVIE_GENRES).map(([id, n]) => el("option", { value: id }, n)));
+    genre.value = String(r.genre);
+    media.onchange = () => { r.media = media.value; r.genre = (r.media === "tv" ? TV_GENRES : MOVIE_GENRES)[0][0]; drawHome(); };
+    genre.onchange = () => { r.genre = Number(genre.value); drawHome(); };
+    card.append(el("div", { class: "grid2" }, el("label", {}, "Kind", media), el("label", {}, "Genre", genre)));
+  }
+  if (r._open && r.type === "network") {
+    const net = el("select", {}, ...NETWORKS.map(([id, n]) => el("option", { value: id }, n)), el("option", { value: "other" }, "Other (TMDB network id)…"));
+    net.value = NETWORKS.some((n) => n[0] === r.network) ? String(r.network) : "other";
+    const custom = el("input", { value: String(r.network || ""), inputmode: "numeric", placeholder: "TMDB network id" });
+    net.onchange = () => { if (net.value !== "other") { r.network = Number(net.value); drawHome(); } };
+    custom.onchange = () => { const n = Number(custom.value); if (n > 0) { r.network = n; drawHome(); } };
+    card.append(el("div", { class: "grid2" }, el("label", {}, "Network", net), el("label", {}, "Network id", custom)));
+  }
+  if (r._open && r.type === "custom") card.append(customEditor(r));
+  return card;
+}
+
+function customEditor(r) {
+  const box = el("div", { style: "margin-top:8px" });
+  const results = el("div");
+  const q = el("input", { placeholder: "Search a movie or show to add" });
+  const search = async () => {
+    const term = q.value.trim(); if (!term) return;
+    results.replaceChildren(el("p", { class: "muted small" }, "Searching…"));
+    const o = await tmdbGet("search/multi", { query: term, include_adult: "false" }).catch((e) => { toast(msg(e), true); return { results: [] }; });
+    results.replaceChildren(...o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8).map((x) =>
+      el("div", { class: "item", onclick: () => { r.items = r.items || []; if (!r.items.some((it) => it.id === x.id && it.media === x.media_type)) r.items.push({ media: x.media_type, id: x.id, title: x.title || x.name, poster: x.poster_path || "" }); drawHome(); } },
+        el("span", {}, `${x.title || x.name} (${(x.release_date || x.first_air_date || "").slice(0, 4)}) · ${x.media_type === "tv" ? "show" : "movie"}`), el("span", { class: "badge" }, "Add"))));
+  };
+  q.onkeydown = (e) => { if (e.key === "Enter") search(); };
+  const picked = el("div", { class: "posters" });
+  (r.items || []).forEach((it, k) => {
+    const tile = el("div", { class: "poster", draggable: "true", title: it.title },
+      it.poster ? el("img", { src: `https://image.tmdb.org/t/p/w154${it.poster}`, alt: "" }) : el("div", { class: "noimg" }, it.title),
+      el("button", { class: "x", onclick: () => { r.items.splice(k, 1); drawHome(); } }, "×"));
+    tile.addEventListener("dragstart", (e) => { e.stopPropagation(); e.dataTransfer.setData("text/item", String(k)); });
+    tile.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); });
+    tile.addEventListener("drop", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const from = Number(e.dataTransfer.getData("text/item"));
+      if (Number.isInteger(from) && from !== k) { const [m] = r.items.splice(from, 1); r.items.splice(k, 0, m); drawHome(); }
+    });
+    picked.append(tile);
+  });
+  box.append(el("div", { class: "row" }, q, el("button", { onclick: search }, "Search")), results,
+    el("p", { class: "muted small" }, "Drag the posters to set their order."), picked);
+  return box;
+}
+
+async function drawPreview(box) {
+  box.replaceChildren(el("h3", {}, "Preview (as the rows will look; on the TVs only titles on your server stay)"));
+  for (const r of homeState.draft.rows.filter((x) => !x.hidden)) {
+    const builtin = r.type === "builtin" ? HOME_BUILTINS.find((b) => b[0] === r.id) : null;
+    const strip = el("div", { class: "posters" }, el("span", { class: "muted small" }, "Loading…"));
+    box.append(el("div", { class: "card" }, el("b", {}, r.title || builtin?.[1] || "Row"), strip));
+    let items = [];
+    try {
+      if (r.type === "custom") items = (r.items || []).map((it) => ({ poster_path: it.poster, title: it.title }));
+      else if (r.type === "tmdb") items = (await tmdbGet(r.path)).results;
+      else if (r.type === "genre") items = (await tmdbGet(r.media === "tv" ? "discover/tv" : "discover/movie", { with_genres: r.genre, sort_by: "popularity.desc" })).results;
+      else if (r.type === "network") items = (await tmdbGet("discover/tv", { with_networks: r.network, sort_by: "popularity.desc" })).results;
+      else if (builtin && ["top100_movies", "top100_series"].includes(r.id)) items = (await tmdbGet(r.id === "top100_movies" ? "trending/movie/day" : "trending/tv/day")).results;
+      else if (builtin && !["for_you", "because_you_watched"].includes(r.id)) {
+        const path = { in_theaters: "movie/now_playing", on_the_air: "tv/on_the_air", top_movies: "movie/top_rated", top_series: "tv/top_rated", latest_digital: "movie/now_playing", hidden_gems: "movie/top_rated" }[r.id];
+        items = path ? (await tmdbGet(path)).results : [];
+      }
+    } catch (e) { strip.replaceChildren(el("span", { class: "muted small" }, msg(e))); continue; }
+    if (!items.length) {
+      strip.replaceChildren(el("span", { class: "muted small" }, r.type === "recent" ? "Filled from your server on each TV." : "Personal: different for each profile."));
+      continue;
+    }
+    strip.replaceChildren(...items.slice(0, 12).map((x) => el("div", { class: "poster", title: x.title || x.name || "" },
+      x.poster_path ? el("img", { src: `https://image.tmdb.org/t/p/w154${x.poster_path}`, alt: "" }) : el("div", { class: "noimg" }, x.title || x.name || ""))));
+  }
+}
+
+// ───────────── Subtitles ─────────────
+
+let subsTitle = null; // { imdb, name, year, tmdb, media, season, episode, runtimeMs }
+const subsFn = (action, args = {}) => request("POST", "/functions/v1/subtitles", { action, ...args });
+const LANG_NAMES = { he: "Hebrew", en: "English", ar: "Arabic" };
+
+async function renderSubtitles() {
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Subtitles"));
+  if (!homeState?.st) homeState = { st: (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {} };
+  const q = el("input", { placeholder: "Movie or show name", style: "flex:1" });
+  const found = el("div");
+  const go = async () => {
+    const term = q.value.trim(); if (!term) return;
+    found.replaceChildren(el("p", { class: "muted small" }, "Searching…"));
+    const o = await tmdbGet("search/multi", { query: term, include_adult: "false" }).catch((e) => { toast(msg(e), true); return { results: [] }; });
+    const hits = o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8);
+    found.replaceChildren(...(hits.length ? hits.map((x) => el("div", { class: "item", onclick: () => chooseTitle(x) },
+      el("span", {}, `${x.title || x.name} (${(x.release_date || x.first_air_date || "").slice(0, 4)})`), el("span", { class: "badge" }, x.media_type === "tv" ? "Show" : "Movie")))
+      : [el("p", { class: "muted small" }, "Nothing found.")]));
+  };
+  q.onkeydown = (e) => { if (e.key === "Enter") go(); };
+  main.append(el("div", { class: "row" }, q, el("button", { class: "primary", onclick: go }, "Find")), found, el("div", { id: "subsTitle" }));
+  if (subsTitle) drawSubsTitle();
+}
+
+async function chooseTitle(x) {
+  try {
+    const media = x.media_type;
+    const d = await tmdbGet(`${media}/${x.id}`, { append_to_response: "external_ids" });
+    const imdb = d.imdb_id || d.external_ids?.imdb_id;
+    if (!imdb) throw new Error("TMDB has no IMDb id for this title, so its subtitles can't be matched.");
+    subsTitle = { imdb, name: d.title || d.name, year: (d.release_date || d.first_air_date || "").slice(0, 4), tmdb: x.id, media,
+      seasons: (d.seasons || []).filter((s) => s.season_number > 0).map((s) => ({ n: s.season_number, count: s.episode_count })),
+      season: media === "tv" ? 1 : null, episode: media === "tv" ? 1 : null,
+      runtimeMs: media === "movie" && d.runtime ? d.runtime * 60_000 : (d.episode_run_time?.[0] || 0) * 60_000 || null };
+    drawSubsTitle();
+  } catch (e) { toast(msg(e), true); }
+}
+
+function drawSubsTitle() {
+  const t = subsTitle; const box = $("subsTitle"); if (!box) return;
+  box.replaceChildren(el("h2", { style: "margin-top:18px" }, `${t.name}${t.year ? ` (${t.year})` : ""}`), el("div", { class: "muted small" }, t.imdb));
+  if (t.media === "tv") {
+    const season = el("select", {}, ...t.seasons.map((s) => el("option", { value: s.n }, `Season ${s.n}`)));
+    season.value = String(t.season);
+    const count = t.seasons.find((s) => s.n === t.season)?.count || 30;
+    const episode = el("select", {}, ...Array.from({ length: count }, (_, i) => el("option", { value: i + 1 }, `Episode ${i + 1}`)));
+    episode.value = String(t.episode);
+    season.onchange = () => { t.season = Number(season.value); t.episode = 1; drawSubsTitle(); };
+    episode.onchange = () => { t.episode = Number(episode.value); drawSubsTitle(); };
+    box.append(el("div", { class: "grid2" }, el("label", {}, "Season", season), el("label", {}, "Episode", episode)));
+  }
+  const filename = el("input", { placeholder: "Video file name (optional, for the match %): e.g. Movie.2024.1080p.WEB-DL.x264-GROUP.mkv" });
+  const langs = el("select", {}, el("option", { value: "he,en,ar" }, "Hebrew, English, Arabic"), el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English"), el("option", { value: "ar" }, "Arabic"));
+  const results = el("div");
+  const lib = el("div");
+  const where = () => ({ imdb: t.imdb, season: t.season, episode: t.episode });
+  const loadLibrary = async () => {
+    const r = await subsFn("admin_library_list", where()).catch((e) => { toast(msg(e), true); return { items: [] }; });
+    lib.replaceChildren(r.items.length ? el("table", {}, el("tr", {}, el("th", {}, "Subtitle"), el("th", {}, "Language"), el("th", {}, "From"), el("th", {}, "")),
+      ...r.items.map((x) => el("tr", {},
+        el("td", {}, x.label || "(no name)", x.is_default ? el("span", { class: "badge ok", style: "margin-inline-start:6px" }, "Default") : null),
+        el("td", {}, LANG_NAMES[x.lang] || x.lang), el("td", { class: "muted small" }, x.origin),
+        el("td", {}, el("div", { class: "row" },
+          el("button", { onclick: () => previewSub(`lib:${x.id}`) }, "Preview"),
+          el("button", { onclick: () => run(async () => { await subsFn("admin_library_default", { ...where(), id: x.id, makeDefault: !x.is_default }); await loadLibrary(); }, x.is_default ? "No longer the default." : "Now the default on every TV.") }, x.is_default ? "Unset default" : "Make default"),
+          el("button", { class: "danger", onclick: () => run(async () => { if (!confirm("Delete this subtitle?")) return; await subsFn("admin_library_delete", { id: x.id }); await loadLibrary(); }, "Deleted.") }, "Delete"))))))
+      : el("p", { class: "muted small" }, "None yet. Upload one, or add one from the search below."));
+  };
+  const search = async () => {
+    results.replaceChildren(el("p", { class: "muted small" }, "Searching every provider…"));
+    const r = await subsFn("admin_search", { ...where(), filename: filename.value.trim() || undefined, title: t.name, year: t.year ? Number(t.year) : undefined, languages: langs.value.split(",") })
+      .catch((e) => { toast(msg(e), true); return null; });
+    if (!r) { results.replaceChildren(); return; }
+    const rows = r.results;
+    results.replaceChildren(
+      el("p", { class: "muted small" }, Object.entries(r.providers).map(([k, v]) => `${k}: ${v}`).join(" · ")),
+      rows.length ? el("table", {}, el("tr", {}, el("th", {}, "Match"), el("th", {}, "Release / file"), el("th", {}, "Language"), el("th", {}, "Provider"), el("th", {}, "Format"), el("th", {}, "")),
+        ...rows.map((x) => el("tr", {},
+          el("td", {}, el("span", { class: "badge " + (x.match >= 80 ? "ok" : x.match >= 50 ? "warn" : "off") }, `${x.match}%`)),
+          el("td", {}, x.release || "(no name)",
+            x.hearingImpaired ? el("span", { class: "badge", style: "margin-inline-start:6px" }, "Hearing impaired / AD") : null,
+            x.machine ? el("span", { class: "badge off", style: "margin-inline-start:6px" }, "Machine translated") : null,
+            x.reportedOutOfSync ? el("span", { class: "badge off", style: "margin-inline-start:6px" }, "Reported out of sync") : null,
+            x.default ? el("span", { class: "badge ok", style: "margin-inline-start:6px" }, "Default") : null),
+          el("td", {}, LANG_NAMES[x.lang] || x.lang), el("td", {}, x.provider), el("td", { class: "muted small" }, x.format),
+          el("td", {}, el("div", { class: "row" },
+            el("button", { onclick: () => previewSub(x.id) }, "Preview"),
+            x.id.startsWith("lib:") ? null : el("button", { onclick: () => run(async () => {
+              await subsFn("admin_library_add", { ...where(), from: x.id, lang: x.lang, label: `${x.provider} · ${x.release}`.slice(0, 300), makeDefault: true });
+              await loadLibrary();
+            }, "Added and made the default on every TV.") }, "Use as default"))))))
+        : el("p", { class: "muted small" }, "No subtitles found."));
+  };
+  const file = el("input", { type: "file", accept: ".srt,.vtt,.ass,.ssa,text/plain" });
+  const upLang = el("select", {}, el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English"), el("option", { value: "ar" }, "Arabic"));
+  const upName = el("input", { placeholder: "Name (e.g. release it fits)" });
+  const upDefault = el("input", { type: "checkbox", checked: true, style: "width:auto" });
+  const upload = () => run(async () => {
+    const f = file.files[0]; if (!f) throw new Error("Choose a subtitle file.");
+    if (f.size > 2_000_000) throw new Error("That file is too big for a subtitle.");
+    const buf = new Uint8Array(await f.arrayBuffer());
+    let text; try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { text = new TextDecoder(upLang.value === "he" ? "windows-1255" : upLang.value === "ar" ? "windows-1256" : "windows-1252").decode(buf); }
+    await subsFn("admin_library_add", { ...where(), lang: upLang.value, label: upName.value.trim() || f.name, text, makeDefault: upDefault.checked });
+    file.value = ""; upName.value = ""; await loadLibrary();
+  }, "Uploaded.");
+  box.append(
+    el("h3", {}, "Your subtitles for this " + (t.media === "tv" ? "episode" : "movie")), lib,
+    el("div", { class: "card" }, el("b", {}, "Upload a subtitle"),
+      el("div", { class: "grid3" }, el("label", {}, "File (SRT, VTT, ASS)", file), el("label", {}, "Language", upLang), el("label", {}, "Name", upName)),
+      el("div", { class: "row", style: "margin-top:8px" }, el("label", { style: "display:flex; gap:6px; align-items:center; margin:0" }, upDefault, "Make it the default on every TV"), el("span", { class: "spacer" }), el("button", { class: "primary", onclick: upload }, "Upload"))),
+    el("h3", {}, "Search online"),
+    el("div", { class: "grid2" }, el("label", {}, "Languages", langs), el("label", {}, "Video file name", filename)),
+    el("div", { class: "row", style: "margin-top:8px" }, el("button", { class: "primary", onclick: search }, "Search subtitles")),
+    results, el("div", { id: "subsPreview" }));
+  loadLibrary();
+}
+
+async function previewSub(id) {
+  const t = subsTitle; const box = $("subsPreview"); if (!box) return;
+  box.replaceChildren(el("p", { class: "muted small" }, "Loading the subtitle…"));
+  const p = await subsFn("admin_preview", { id, season: t.season, episode: t.episode, durationMs: t.runtimeMs || undefined }).catch((e) => { toast(msg(e), true); return null; });
+  if (!p) { box.replaceChildren(); return; }
+  const PROBLEMS = { too_few_lines: "Too few lines", sound_descriptions: "Mostly sound descriptions (hearing impaired)", broken_characters: "Broken characters", audio_description: "Audio description", wrong_length: "Running time doesn't match the video" };
+  box.replaceChildren(el("div", { class: "card" },
+    el("div", { class: "row" }, el("b", {}, "Preview"), el("span", { class: "spacer" }), el("button", { onclick: () => box.replaceChildren() }, "Close")),
+    el("p", { class: "small" }, `${p.total} lines · ${p.firstStart} → ${p.lastEnd}` +
+      (p.coverage != null ? ` · covers ${p.coverage}% of the ${t.media === "tv" ? "episode" : "movie"}'s running time` : "") +
+      (p.soundDescriptions ? ` · ${p.soundDescriptions}% sound descriptions` : "")),
+    p.problem ? el("div", { class: "note" }, "Check before using: " + (PROBLEMS[p.problem] || p.problem)) : el("p", { class: "small", style: "color:var(--ok)" }, "Looks like a clean dialogue subtitle that fits the running time."),
+    el("pre", { class: "subPre" }, p.first.map((c) => `${c.start} → ${c.end}\n${c.text}`).join("\n\n"), "\n\n…\n\n", p.last.map((c) => `${c.start} → ${c.end}\n${c.text}`).join("\n\n"))));
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** Settings: each titled part becomes a group that opens and closes (the first one open). */
+function groupSections(main) {
+  const kids = [...main.children];
+  let group = null, first = true;
+  for (const k of kids) {
+    if (k.tagName === "H3") {
+      group = el("details", { class: "group" }, el("summary", {}, k.textContent));
+      if (first) { group.open = true; first = false; }
+      k.replaceWith(group);
+    } else if (group && k.tagName !== "H1") {
+      group.append(k);
+    }
+  }
+}
+
 function collectionsBox(st) {
   const box = el("div");
   const have = Array.isArray(st.collections) ? st.collections : [];
@@ -604,12 +995,12 @@ function collectionsBox(st) {
         const f = file.files[0]; if (!f) throw new Error("Choose the collections file first.");
         const list = parseCollections(await f.text());
         await rest.update("nachos_settings", "id=eq.1", { collections: list });
-        renderSettings();
+        render();
       }, "Collections saved. The TVs switch to them within minutes.") }, "Use these collections"),
       have.length ? el("button", { onclick: () => run(async () => {
         if (!confirm("Go back to the built-in collections on every TV?")) return;
         await rest.update("nachos_settings", "id=eq.1", { collections: [] });
-        renderSettings();
+        render();
       }, "Back to the built-in collections.") }, "Use the built-in ones") : null));
   return box;
 }
@@ -724,34 +1115,35 @@ function streamgramBox() {
   return box;
 }
 
-const SUBSZONE_NAME = "SubsZone (Hebrew subtitles)";
 /**
- * SubsZone's own Stremio add-on (github.com/SubsZone/subszone-stremio-addon): Hebrew subtitles
- * matched by IMDb id and ranked against the video file name. Its address holds a personal
- * installation token from the owner's SubsZone account, so it is kept as a secret like StreamGram's.
+ * SubsZone, built into the subtitles (github.com/SubsZone/subszone-stremio-addon): Hebrew subtitles
+ * matched by IMDb id and ranked with Wizdom, Ktuvit and the others for each video file. The
+ * personal installation link stays in Vault and only the server function uses it: TVs never get it.
  */
 function subszoneBox() {
   const box = el("div");
-  const src = sources.find((x) => x.kind === "stremio_addon" && x.name === SUBSZONE_NAME);
+  const statusLine = el("p", { class: "small" }, "…");
+  rpc("nachos_admin_subszone_status").then((st) => {
+    statusLine.textContent = st?.connected ? `Connected (${st.host}). Its subtitles appear with the others on every TV.` : "Not connected.";
+  }).catch(() => { statusLine.textContent = "Not connected."; });
   const url = el("input", { type: "password", autocomplete: "off", placeholder: "https://…/i/<token>/manifest.json" });
+  const save = (value) => run(async () => {
+    const st = await rpc("nachos_admin_set_subszone", { p_url: value });
+    statusLine.textContent = st?.connected ? `Connected (${st.host}). Its subtitles appear with the others on every TV.` : "Not connected.";
+    url.value = "";
+  }, value ? "SubsZone connected. TVs see its subtitles right away." : "SubsZone disconnected.");
   box.append(
-    el("p", { class: "muted small" }, "Hebrew subtitles from SubsZone next to Ktuvit, Wizdom and the others, on every TV. Sign in at subszone.net/stremio, create a personal installation link, and paste it here (the stremio:// link works too)."),
-    el("p", { class: "small" }, src ? `Connected: ${src.address} (the personal link is stored as a secret).` : "Not connected."),
-    el("div", { class: "row" }, url, el("button", { class: "primary", onclick: () => run(async () => {
-      let u = url.value.trim().replace(/^stremio:\/\//i, "https://");
-      let parsed; try { parsed = new URL(u); } catch { throw new Error("Paste the whole installation link."); }
-      if (parsed.protocol !== "https:" || !/\/i\/[^/]+\/manifest\.json$/.test(parsed.pathname)) throw new Error("The link should end with /i/<token>/manifest.json");
-      u = parsed.toString();
-      const shown = `${parsed.protocol}//${parsed.host}`;
-      let s2 = sources.find((x) => x.kind === "stremio_addon" && x.name === SUBSZONE_NAME);
-      if (!s2) s2 = await rest.insert("nachos_sources", { kind: "stremio_addon", name: SUBSZONE_NAME, address: shown });
-      else await rest.update("nachos_sources", `id=eq.${s2.id}`, { address: shown });
-      await rpc("nachos_admin_set_secret", { p_table: "source", p_id: s2.id, p_secret: { url: u } });
-      const have = new Set((await rest.get("nachos_assignments", `source_id=eq.${s2.id}`)).map((a) => a.account_id));
-      for (const p of people) if (!have.has(p.user_id)) await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: s2.id });
-      await reload(); // reload() draws the settings again (a second call drew them twice)
-    }, "SubsZone added for everyone. TVs show it within minutes.") }, src ? "Replace and add to everyone" : "Add to everyone")),
-    el("p", { class: "muted small" }, "The link is tied to your SubsZone account: every TV uses it, and SubsZone counts downloads to your account. If it ever leaks, create a new link at SubsZone and paste it here."));
+    el("p", { class: "muted small" }, "Hebrew subtitles from SubsZone, ranked with Wizdom, Ktuvit, OpenSubtitles and SubDL for each video file. Sign in at subszone.net/stremio, create a personal installation link, and paste it here (the stremio:// link works too)."),
+    statusLine,
+    el("div", { class: "row" }, url,
+      el("button", { class: "primary", onclick: () => {
+        let u = url.value.trim().replace(/^stremio:\/\//i, "https://");
+        let parsed; try { parsed = new URL(u); } catch { return toast("Paste the whole installation link.", true); }
+        if (parsed.protocol !== "https:" || !/\/i\/[^/]+\/manifest\.json$/.test(parsed.pathname)) return toast("The link should end with /i/<token>/manifest.json", true);
+        save(parsed.toString());
+      } }, "Connect"),
+      el("button", { onclick: () => save(null) }, "Disconnect")),
+    el("p", { class: "muted small" }, "The link is tied to your SubsZone account and only the server uses it. If it ever leaks, create a new link at SubsZone and paste it here."));
   return box;
 }
 
