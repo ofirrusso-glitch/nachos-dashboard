@@ -243,7 +243,7 @@ function render() {
     }
     renderSource();
   } else if (tab === "settings") {
-    side.append(el("p", { class: "muted small" }, "Settings for every app: movie data, QR sign-in, and the Telegram source."));
+    side.append(el("p", { class: "muted small" }, "Settings for every app: movie data, QR sign-in, posters, collections, pictures and Telegram."));
     renderSettings();
   } else {
     side.append(el("p", { class: "muted small" }, "Admin actions and technical errors reported by apps."));
@@ -519,17 +519,20 @@ async function renderProfiles(p, box) {
 }
 
 // ───────────── Settings (v6) ─────────────
-const TG_KEY = "nachosTelegram";
 async function renderSettings() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Settings"));
   const st = (await rest.get("nachos_settings", "id=eq.1").catch(() => [{}]))[0] || {};
   const tmdb = el("input", { value: st.tmdb_key || "", placeholder: "TMDB API key (v3)", autocomplete: "off" });
   const link = el("input", { value: st.link_page || "", placeholder: "https://<you>.github.io/nachos-android/link.html" });
   const poster = el("input", { value: st.poster_pattern || "", placeholder: "https://…/{imdb_id}…  (empty = BetterPosters)" });
+  const mdb = el("input", { value: st.mdblist_key || "", placeholder: "MDBList API key (optional)", autocomplete: "off" });
   main.append(
     el("h3", {}, "Movie data (TMDB)"),
     el("p", { class: "muted small" }, "Titles, descriptions, cast photos and posters in each person's app language, Home rows and collections. Free key: themoviedb.org → Settings → API. TMDB keys are made for apps; anyone with the app can read it."),
     tmdb,
+    el("h3", {}, "Curated lists (MDBList)"),
+    el("p", { class: "muted small" }, "Optional. Fills the collections TMDB can't (award winners by category, Golden Globes, Cannes, BAFTA, Emmys, festivals, themes such as plot twists, the Marvel Cinematic Universe) from public MDBList lists. Key: mdblist.com → Preferences → API. Every app receives it, so anyone with the app can read it; the free key has a daily request limit shared by all TVs."),
+    mdb,
     el("h3", {}, "QR sign-in page"),
     el("p", { class: "muted small" }, "The page a phone opens when it scans the QR code on a TV (link.html from the app's GitHub repository, published with GitHub Pages). Empty = the app's built-in address."),
     link,
@@ -541,7 +544,9 @@ async function renderSettings() {
       if (page && !page.startsWith("https://")) throw new Error("The QR page must start with https://");
       const pattern = poster.value.trim();
       if (pattern && (!pattern.startsWith("https://") || !/\{(imdb_id|tmdb_id)\}/.test(pattern))) throw new Error("The poster address must start with https:// and contain {imdb_id} or {tmdb_id}.");
-      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdb.value.trim(), link_page: page, poster_pattern: pattern });
+      const mdbKey = mdb.value.trim();
+      if (mdbKey && !/^[A-Za-z0-9_-]{8,200}$/.test(mdbKey)) throw new Error("That doesn't look like an MDBList API key.");
+      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdb.value.trim(), mdblist_key: mdbKey, link_page: page, poster_pattern: pattern });
     }, "Saved. Apps pick it up within minutes.") }, "Save")));
   main.append(el("h3", {}, "Israeli TV (Kan, Reshet 13, Keshet 12)"),
     el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (including Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It links to the broadcasters' own free services and hosts no video. Kan and Reshet work right away; Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
@@ -549,7 +554,7 @@ async function renderSettings() {
       el("span", { class: "muted small" }, ISRAEL_TV_ADDON)));
   main.append(el("h3", {}, "Collections and Home"), collectionsBox(st));
   main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
-  main.append(el("h3", {}, "Telegram source"), telegramBox());
+  main.append(el("h3", {}, "Telegram (StreamGram)"), streamgramBox());
 }
 
 // ───────────── Collections and Home (v10) ─────────────
@@ -557,11 +562,10 @@ function collectionsBox(st) {
   const box = el("div");
   const have = Array.isArray(st.collections) ? st.collections : [];
   const folders = have.reduce((n, c) => n + (c.folders || []).length, 0);
-  const addonUrl = el("input", { placeholder: "https://…/manifest.json  (your Xperience add-on address)" });
   const file = el("input", { type: "file", accept: ".json,.txt,application/json" });
   box.append(
-    el("p", { class: "muted small" }, "Every app shows these collections instead of the built-in ones: export them from Nuvio or Xperience (Collections → Export) and choose the file here. Their rows come from the add-ons they name, so add those add-ons for everyone too. When an Xperience add-on with Home rows is added, Home shows its rows (For You, Top 100 Today, Trending…) instead of the built-in ones; kids profiles keep the children's rows."),
-    el("p", { class: "small" }, have.length ? `In use: ${have.length} collections, ${folders} cards.` : "In use: the built-in collections."),
+    el("p", { class: "muted small" }, "The apps have their own collections (streaming services, studios, genres, themes, awards, decades), built from TMDB. Optionally, choose a Nuvio collections export to use instead on every TV."),
+    el("p", { class: "small" }, have.length ? `In use: your file, ${have.length} collections, ${folders} cards.` : "In use: the built-in collections."),
     el("div", { class: "row" }, file,
       el("button", { class: "primary", onclick: () => run(async () => {
         const f = file.files[0]; if (!f) throw new Error("Choose the collections file first.");
@@ -573,13 +577,7 @@ function collectionsBox(st) {
         if (!confirm("Go back to the built-in collections on every TV?")) return;
         await rest.update("nachos_settings", "id=eq.1", { collections: [] });
         renderSettings();
-      }, "Back to the built-in collections.") }, "Use the built-in ones") : null),
-    el("label", { style: "margin-top:12px;display:block" }, "Add-on for collections and Home"),
-    el("div", { class: "row" }, addonUrl, el("button", { class: "primary", onclick: () => {
-      const url = addonUrl.value.trim();
-      if (!/^https:\/\/.+\/manifest\.json(\?.*)?$/.test(url)) { toast("The add-on address must start with https:// and end with /manifest.json", true); return; }
-      addAddonToEveryone("Xperience", url);
-    } }, "Add to everyone")));
+      }, "Back to the built-in collections.") }, "Use the built-in ones") : null));
   return box;
 }
 function parseCollections(text) {
@@ -661,84 +659,35 @@ async function addAddonToEveryone(name, url) {
   }, `${name} added for everyone. TVs show it within minutes.`);
 }
 
-function tgCfg() { try { return JSON.parse(localStorage.getItem(TG_KEY) || "{}"); } catch { return {}; } }
-async function tg(method, path, body) {
-  const c = tgCfg();
-  if (!c.url || !c.token) throw new Error("Enter the Telegram service address and admin token first.");
-  const r = await fetch(c.url.replace(/\/+$/, "") + path, { method, headers: { Authorization: "Bearer " + c.token, "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok && !data.needPassword) throw new Error({ not_allowed: "Wrong admin token.", bad_code: "Wrong or expired code.", bad_password: "Wrong two-step password.",
-    bad_phone: "Enter the phone number with the country code, e.g. +972…", telegram_wait: `Telegram asks to wait ${data.seconds || ""} seconds.`,
-    not_logged_in: "Connect Telegram first." }[data.error] || data.error || `HTTP ${r.status}`);
-  return data;
-}
-function telegramBox() {
+const STREAMGRAM_NAME = "StreamGram (Telegram)";
+/**
+ * StreamGram runs on the owner's own computer (see streamgram/README.md). Its add-on address holds
+ * a private account token, so it is kept as a secret (Supabase Vault), not in the sources list.
+ */
+function streamgramBox() {
   const box = el("div");
-  const c = tgCfg();
-  const url = el("input", { value: c.url || "", placeholder: "https://telegram.example.com" });
-  const token = el("input", { value: c.token || "", type: "password", placeholder: "ADMIN_TOKEN", autocomplete: "off" });
-  const body = el("div");
-  box.append(el("p", { class: "muted small" }, "Israeli shows and films from your Telegram, for everyone. The service runs on your own machine (see telegram/README.md); its address and admin token stay in this browser."),
-    el("div", { class: "grid2" }, el("div", {}, el("label", {}, "Service address"), url), el("div", {}, el("label", {}, "Admin token"), token)),
-    el("div", { class: "row", style: "margin-top:10px" }, el("button", { onclick: () => { localStorage.setItem(TG_KEY, JSON.stringify({ url: url.value.trim(), token: token.value.trim() })); load(); } }, "Connect to service")),
-    body);
-  async function load() {
-    body.replaceChildren(el("p", { class: "muted" }, "Checking…"));
-    let s;
-    try { s = await tg("GET", "/admin/status"); } catch (e) { body.replaceChildren(el("p", { class: "small", style: "color:var(--bad)" }, e.message)); return; }
-    body.replaceChildren();
-    if (!s.tmdb) body.append(el("div", { class: "note" }, "The service has no TMDB_API_KEY: it can't match names. Add it to its .env and restart."));
-    if (!s.loggedIn) { body.append(loginForm(s)); return; }
-    body.append(el("div", { class: "card" },
-      el("div", { class: "row" }, el("b", {}, `Connected as ${s.me?.name || ""}${s.me?.username ? " (@" + s.me.username + ")" : ""}`), el("span", { class: "spacer" }),
-        el("span", { class: "badge" + (s.indexing ? " warn" : " ok") }, s.indexing ? "Reading chats…" : `${s.videos} videos · ${s.titlesMatched} titles`)),
-      el("p", { class: "muted small" }, s.lastIndex ? "Last checked " + fmtDate(s.lastIndex * 1000) : "Not checked yet"),
-      el("div", { class: "row" },
-        el("button", { onclick: () => run(async () => { await tg("POST", "/admin/reindex", {}); }, "Checking the chats now.") }, "Check now"),
-        el("button", { onclick: () => showUnmatched() }, "Not matched"),
-        s.addonUrl ? el("button", { class: "primary", onclick: () => addToEveryone(s.addonUrl) }, "Add to everyone") : null,
-        el("button", { class: "danger", onclick: () => confirm("Disconnect Telegram? This session is signed out of your Telegram account.") && run(async () => { await tg("POST", "/admin/logout", {}); load(); }, "Disconnected.") }, "Disconnect")),
-      s.addonUrl ? el("p", { class: "muted small" }, "Add-on address: ", el("code", {}, s.addonUrl)) : null));
-    const chats = el("div", {}, el("p", { class: "muted" }, "Loading chats…"));
-    body.append(el("h3", {}, "Chats with videos"), chats);
-    try {
-      const d = await tg("GET", "/admin/dialogs");
-      const boxes = d.dialogs.map((x) => ({ x, cb: el("input", { type: "checkbox", checked: x.chosen, style: "width:auto" }) }));
-      chats.replaceChildren(...boxes.map(({ x, cb }) => el("label", { class: "row", style: "margin:4px 0;color:var(--text)" }, cb, `${x.name}`, el("span", { class: "badge" }, x.kind))),
-        el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "primary", onclick: () => run(async () => {
-          await tg("POST", "/admin/sources", { sources: boxes.filter((b) => b.cb.checked).map((b) => ({ id: b.x.id, name: b.x.name })) }); load();
-        }, "Saved. Reading the chosen chats.") }, "Save chats")));
-    } catch (e) { chats.replaceChildren(el("p", { class: "small", style: "color:var(--bad)" }, e.message)); }
+  const src = sources.find((x) => x.kind === "stremio_addon" && x.name === STREAMGRAM_NAME);
+  const url = el("input", { type: "password", autocomplete: "off", placeholder: "http://<your-static-ip>:3000/<token>/manifest.json" });
+  box.append(
+    el("p", { class: "muted small" }, "Movies and shows from your Telegram, for everyone, through StreamGram on your Mac. Set it up with streamgram/README.md, then paste the add-on address from StreamGram's dashboard here. Videos stream from your Mac, so its upload speed is shared by everyone watching."),
+    el("p", { class: "small" }, src ? `Connected: ${src.address} (the private address is stored as a secret).` : "Not connected."),
+    el("div", { class: "row" }, url, el("button", { class: "primary", onclick: () => run(async () => {
+      const u = url.value.trim();
+      let parsed; try { parsed = new URL(u); } catch { throw new Error("Paste the whole add-on address."); }
+      if (!/^https?:$/.test(parsed.protocol) || !/^\/[^/]+\/manifest\.json$/.test(parsed.pathname)) throw new Error("The address should look like http://<ip>:3000/<token>/manifest.json");
+      const shown = `${parsed.protocol}//${parsed.host}`;
+      let s2 = sources.find((x) => x.kind === "stremio_addon" && x.name === STREAMGRAM_NAME);
+      if (!s2) s2 = await rest.insert("nachos_sources", { kind: "stremio_addon", name: STREAMGRAM_NAME, address: shown });
+      else await rest.update("nachos_sources", `id=eq.${s2.id}`, { address: shown });
+      await rpc("nachos_admin_set_secret", { p_table: "source", p_id: s2.id, p_secret: { url: u } });
+      const have = new Set((await rest.get("nachos_assignments", `source_id=eq.${s2.id}`)).map((a) => a.account_id));
+      for (const p of people) if (!have.has(p.user_id)) await rest.insert("nachos_assignments", { account_id: p.user_id, source_id: s2.id });
+      await reload(); renderSettings();
+    }, "StreamGram added for everyone. TVs show it within minutes.") }, src ? "Replace and add to everyone" : "Add to everyone")),
+    parsedWarning());
+  function parsedWarning() {
+    return el("p", { class: "muted small" }, "Every TV receives this address so it can play; anyone who takes it out of a TV can search your Telegram through it. Keep StreamGram's admin password on, and change the account link in StreamGram if it ever leaks.");
   }
-  function loginForm(s) {
-    const phone = el("input", { placeholder: "+972…", autocomplete: "off" });
-    const code = el("input", { placeholder: "Code from Telegram", autocomplete: "one-time-code" });
-    const pw = el("input", { type: "password", placeholder: "Two-step password (only if you set one)", autocomplete: "off" });
-    const step2 = el("div", { style: s.waitingForCode ? "" : "display:none" }, el("label", {}, "Code"), code, el("label", {}, "Two-step password"), pw,
-      el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "primary", onclick: () => run(async () => {
-        const r = await tg("POST", "/admin/login/code", { code: code.value, password: pw.value });
-        pw.value = "";
-        if (r.needPassword) { toast("Your account has a two-step password: enter it and press Sign in again.", true); return; }
-        load();
-      }, "") }, "Sign in")));
-    return el("div", { class: "card" }, el("b", {}, "Connect Telegram"),
-      el("p", { class: "muted small" }, "Telegram sends a code to your Telegram app. The login is kept only on your service."),
-      el("label", {}, "Phone number"), phone,
-      el("div", { class: "row", style: "margin-top:10px" }, el("button", { onclick: () => run(async () => {
-        await tg("POST", "/admin/login/start", { phone: phone.value }); step2.style.display = "";
-      }, "Code sent to your Telegram.") }, "Send code")), step2);
-  }
-  async function showUnmatched() {
-    const r = await run(() => tg("GET", "/admin/unmatched"));
-    if (!r) return;
-    const t = el("table", {}, el("tr", {}, el("th", {}, "Name read"), el("th", {}, "Files"), el("th", {}, "Example")));
-    r.unmatched.forEach((u) => t.append(el("tr", {}, el("td", {}, u.title || "(no name)"), el("td", {}, u.files), el("td", { class: "muted small" }, u.sample))));
-    body.append(el("h3", {}, "Not matched to a title"), r.unmatched.length ? t : el("p", { class: "muted" }, "Everything matched."));
-  }
-  async function addToEveryone(addonUrl) { await addAddonToEveryone("Telegram (Israeli)", addonUrl); }
-
-  if (c.url && c.token) load();
   return box;
 }
 
