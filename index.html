@@ -86,7 +86,7 @@
 
 <main id="app">
   <aside class="panel" id="side">
-    <div class="row"><div class="brand"><div class="chip"></div><h2>Nachos</h2></div><span class="spacer"></span><button id="logoutBtn">Sign out</button></div>
+    <div class="row"><div class="brand"><div class="chip"></div><h2>Nachos</h2></div><span class="spacer"></span><span id="dashVersion" class="muted small" title="If this isn't the newest version, the browser is showing an old copy: reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac)."></span><button id="logoutBtn">Sign out</button></div>
     <div class="row" style="margin-top:12px">
       <button class="tab on" data-tab="people">People</button>
       <button class="tab" data-tab="sources">Sources</button>
@@ -157,6 +157,10 @@ const MESSAGES = {
   server_error: "Something went wrong on the server. Try again.", server_login_rejected: "The media server refused the saved user name or password.",
   server_redirects: "The media server address redirects; use the final address.", server_unreachable: "The media server can't be reached from the internet.",
   unknown_action: "The deployed function is older than this dashboard. Redeploy it (Settings shows which).",
+  settings_unreadable: "The database didn't return the settings: this account isn't an admin in this project, or the settings row is missing. Run 01_nachos_schema.sql again in the SQL Editor.",
+  tmdb_key_missing: "No TMDB key is saved yet. Paste it in the box here, or in Settings → Movie data.",
+  tmdb_key_rejected: "TMDB refused this key. Copy the \"API Key\" (32 characters) from themoviedb.org → Settings → API.",
+  tmdb_token_not_key: "That's TMDB's long \"API Read Access Token\". The apps need the shorter \"API Key\" (32 characters) on the same page (themoviedb.org → Settings → API).",
 };
 const msg = (e) => MESSAGES[e?.message] || e?.message || "Something went wrong.";
 
@@ -194,7 +198,14 @@ const rest = {
   // #19 Many rows in one request.
   insertMany: (table, rows) => rows.length ? request("POST", `/rest/v1/${table}`, rows, { Prefer: "return=minimal" }) : Promise.resolve(null),
   update: (table, match, row) => request("PATCH", `/rest/v1/${table}?${match}`, row, { Prefer: "return=representation" })
-    .then((r) => { if (table === "nachos_settings" && Array.isArray(r) && r[0]) settingsCache = r[0]; return r; }),
+    .then((r) => {
+      if (table === "nachos_settings") {
+        // A save that changed no row isn't "Saved".
+        if (!Array.isArray(r) || !r[0]) throw new Error("settings_unreadable");
+        settingsCache = r[0];
+      }
+      return r;
+    }),
   remove: (table, match) => request("DELETE", `/rest/v1/${table}?${match}`),
 };
 const rpc = (name, args = {}) => request("POST", `/rest/v1/rpc/${name}`, args);
@@ -581,8 +592,14 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
+const DASHBOARD_VERSION = "v24.1";
+$("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
-  settingsCache = (await rest.get("nachos_settings", "id=eq.1"))[0] || {};
+  const rows = await rest.get("nachos_settings", "id=eq.1");
+  // No row back means the database didn't let this account read it (not an admin) or the
+  // settings row is missing; either way, say so rather than pretending the fields are empty.
+  if (!Array.isArray(rows) || !rows[0]) throw new Error("settings_unreadable");
+  settingsCache = rows[0];
   return settingsCache;
 }
 
@@ -609,15 +626,17 @@ function functionsBox() {
 
 async function renderSettings() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Settings"), functionsBox());
-  const st = await loadSettings().catch(() => ({}));
+  let st = {};
+  try { st = await loadSettings(); } catch (e) { main.append(el("p", { class: "badge off" }, msg(e))); }
   const tmdb = el("input", { value: st.tmdb_key || "", placeholder: "TMDB API key (v3)", autocomplete: "off" });
+  const tmdbState = el("span", { class: "muted small" }, st.tmdb_key ? `Saved key ending in …${String(st.tmdb_key).trim().slice(-4)}` : "No key saved");
   const link = el("input", { value: st.link_page || "", placeholder: "https://<you>.github.io/nachos-android/link.html" });
   const poster = el("input", { value: st.poster_pattern || "", placeholder: "https://…/{imdb_id}…  (empty = BetterPosters)" });
   const mdb = el("input", { value: st.mdblist_key || "", placeholder: "MDBList API key (optional)", autocomplete: "off" });
   main.append(
     el("h3", {}, "Movie data (TMDB)"),
     el("p", { class: "muted small" }, "Titles, descriptions, cast photos and posters in each person's app language, Home rows and collections. Free key: themoviedb.org → Settings → API. TMDB keys are made for apps; anyone with the app can read it."),
-    tmdb,
+    tmdb, tmdbState,
     el("h3", {}, "Curated lists (MDBList)"),
     el("p", { class: "muted small" }, "Optional. Fills the collections TMDB can't (award winners by category, Golden Globes, Cannes, BAFTA, Emmys, festivals, themes such as plot twists, the Marvel Cinematic Universe) from public MDBList lists. Key: mdblist.com → Preferences → API. Every app receives it, so anyone with the app can read it; the free key has a daily request limit shared by all TVs."),
     mdb,
@@ -634,7 +653,10 @@ async function renderSettings() {
       if (pattern && (!pattern.startsWith("https://") || !/\{(imdb_id|tmdb_id)\}/.test(pattern))) throw new Error("The poster address must start with https:// and contain {imdb_id} or {tmdb_id}.");
       const mdbKey = mdb.value.trim();
       if (mdbKey && !/^[A-Za-z0-9_-]{8,200}$/.test(mdbKey)) throw new Error("That doesn't look like an MDBList API key.");
-      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdb.value.trim(), mdblist_key: mdbKey, link_page: page, poster_pattern: pattern });
+      const tmdbValue = tmdb.value.trim();
+      if (tmdbValue) await tmdbGet("configuration", {}, tmdbValue); // a wrong key is refused before it's saved
+      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdbValue, mdblist_key: mdbKey, link_page: page, poster_pattern: pattern });
+      tmdbState.textContent = tmdbValue ? `Saved key ending in …${tmdbValue.slice(-4)}` : "No key saved";
     }, "Saved. Apps pick it up within minutes.") }, "Save")));
   main.append(el("h3", {}, "Israeli TV (Kan, Reshet 13, Keshet 12)"),
     el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (including Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It links to the broadcasters' own free services and hosts no video. Kan and Reshet work right away; Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
@@ -703,18 +725,47 @@ function defaultLayout() {
 }
 const layoutJson = (l) => JSON.stringify({ rows: (l?.rows || []).map(({ _open, ...r }) => r) });
 
-async function tmdbGet(path, params = {}) {
-  const key = settingsCache?.tmdb_key || (await loadSettings().catch(() => ({}))).tmdb_key;
-  if (!key) throw new Error("Add the TMDB key in Settings first.");
+async function tmdbKey() {
+  // Read fresh when the copy has no key (it may have been saved in another tab since).
+  const key = (settingsCache?.tmdb_key || (await loadSettings()).tmdb_key || "").trim();
+  if (!key) throw new Error("tmdb_key_missing");
+  return key;
+}
+
+async function tmdbGet(path, params = {}, keyOverride) {
+  const key = keyOverride || await tmdbKey();
+  // TMDB shows two values: the short v3 "API Key" and the long v4 "Read Access Token" (eyJ…).
+  // The TV apps use the API Key, so only that one is accepted.
+  if (key.startsWith("eyJ")) throw new Error("tmdb_token_not_key");
   const q = new URLSearchParams({ api_key: key, ...params });
   const r = await fetch(`https://api.themoviedb.org/3/${path}?${q}`);
+  if (r.status === 401) throw new Error("tmdb_key_rejected");
   if (!r.ok) throw new Error(`TMDB HTTP ${r.status}`);
   return r.json();
 }
 
+/** Shown where TMDB is needed (Home, Subtitles) when no key is saved: paste it right there. */
+async function tmdbKeyBox(onSaved) {
+  const box = el("div", { class: "card", style: "margin:8px 0" });
+  try { await tmdbKey(); return box; } catch (e) {
+    const input = el("input", { placeholder: "TMDB API Key (32 characters)", autocomplete: "off", style: "flex:1" });
+    box.append(el("p", { class: "small" }, msg(e)),
+      el("div", { class: "row" }, input, el("button", { class: "primary", onclick: () => run(async () => {
+        const key = input.value.trim();
+        if (!key) throw new Error("tmdb_key_missing");
+        await tmdbGet("configuration", {}, key); // checked with TMDB before it's saved
+        await rest.update("nachos_settings", "id=eq.1", { tmdb_key: key });
+        box.replaceChildren();
+        if (onSaved) onSaved();
+      }, "TMDB key saved for the dashboard and every app.") }, "Save key")));
+    return box;
+  }
+}
+
 async function renderHome() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "muted" }, "Loading…"));
-  const st = await loadSettings().catch(() => ({}));
+  let st;
+  try { st = await loadSettings(); } catch (e) { main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "badge off" }, msg(e))); return; }
   const published = st.home_layout && Array.isArray(st.home_layout.rows) ? st.home_layout : null;
   const draft = JSON.parse(JSON.stringify(st.home_layout_draft?.rows ? st.home_layout_draft : published || defaultLayout()));
   homeState = { st, draft, published };
@@ -724,6 +775,7 @@ async function renderHome() {
 function drawHome() {
   const { st, draft, published } = homeState;
   const main = $("main"); main.replaceChildren();
+  tmdbKeyBox(drawHome).then((box) => main.prepend(box));
   const changed = layoutJson(draft) !== layoutJson(published || null) && !(published == null && layoutJson(draft) === layoutJson(defaultLayout()));
   main.append(
     el("div", { class: "row" }, el("h1", {}, "Home screen"), el("span", { class: "spacer" }),
@@ -897,7 +949,8 @@ const LANG_NAMES = { he: "Hebrew", en: "English", ar: "Arabic" };
 
 async function renderSubtitles() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Subtitles"));
-  await loadSettings().catch(() => null);
+  // No TMDB key (or the settings can't be read)? Said here, with a box to paste the key.
+  main.append(await tmdbKeyBox());
   const q = el("input", { placeholder: "Movie or show name", style: "flex:1" });
   const found = el("div");
   const go = async () => {
