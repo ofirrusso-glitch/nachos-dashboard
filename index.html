@@ -9,25 +9,32 @@
   :root { --bg:#0e0e0f; --panel:#18181a; --raised:#242424; --line:#2e2e33; --text:#f2f2f5; --muted:#a0a0aa;
           --purple:#481fa0; --blue:#3672d7; --ok:#3fbf7f; --warn:#e0a83a; --bad:#e5484d; --r:14px; }
   * { box-sizing: border-box; } html, body { margin:0; height:100%; }
-  body { background: radial-gradient(1200px 600px at 0% 0%, #23164a 0%, transparent 60%), radial-gradient(1000px 600px at 100% 100%, #13254a 0%, transparent 60%), var(--bg);
+  body { background: radial-gradient(1200px 700px at 0% 0%, #2c1a5e 0%, transparent 62%), radial-gradient(1100px 700px at 100% 100%, #143060 0%, transparent 62%), var(--bg) fixed;
          color:var(--text); font:15px/1.45 -apple-system, "Segoe UI", Inter, Roboto, sans-serif; }
   h1,h2,h3 { margin:0; font-weight:650; } h1 { font-size:22px; } h2 { font-size:18px; }
   h3 { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:22px; }
   .brand { display:flex; align-items:center; gap:10px; } .chip { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,var(--purple),var(--blue)); }
   .muted { color:var(--muted); } .small { font-size:13px; }
-  .panel { background:color-mix(in srgb, var(--panel) 90%, transparent); border:1px solid var(--line); border-radius:var(--r); padding:20px; }
+  .panel { background:color-mix(in srgb, var(--panel) 78%, transparent); backdrop-filter:blur(24px) saturate(1.3); border:1px solid rgba(255,255,255,.08); border-radius:18px; padding:20px; }
+  #main { padding:26px 28px; scroll-padding-top:90px; } #main > h1 { font-size:26px; letter-spacing:-.01em; margin-bottom:12px; }
   input, select, textarea { width:100%; background:var(--raised); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font:inherit; }
   textarea { min-height:70px; } input:focus, select:focus, textarea:focus { outline:2px solid var(--blue); outline-offset:1px; }
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 5px; }
   button { font:inherit; border:1px solid var(--line); background:var(--raised); color:var(--text); border-radius:10px; padding:8px 13px; cursor:pointer; }
   button:hover { border-color:#4a4a55; } button.primary { background:linear-gradient(90deg,var(--purple),var(--blue)); border:none; font-weight:600; }
   button.danger { color:#ffb4b6; border-color:#5a2a2d; } button:disabled { opacity:.5; cursor:default; }
-  button.tab { background:transparent; border-color:transparent; } button.tab.on { background:var(--raised); border-color:var(--line); }
+  .tabs { display:flex; flex-direction:column; gap:2px; margin:16px 0; padding-bottom:16px; border-bottom:1px solid var(--line); }
+  button.tab { background:transparent; border-color:transparent; display:flex; align-items:center; gap:12px; padding:9px 12px; text-align:start; color:var(--muted); font-weight:500; }
+  button.tab svg { width:19px; height:19px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  button.tab:hover { background:rgba(255,255,255,.05); color:var(--text); border-color:transparent; } button.tab.on { background:linear-gradient(90deg, rgba(110,70,220,.34), rgba(54,114,215,.26)); color:#fff; border-color:transparent; box-shadow:inset 0 1px 0 rgba(255,255,255,.09); }
+  button, .item, .card, input, select, textarea { transition:background-color .15s, border-color .15s, color .15s; }
+  :focus-visible { outline:2px solid #6f9ff0; outline-offset:2px; } input[type=range] { padding:0; height:24px; background:none; border:none; accent-color:#5b83e6; } input[type=checkbox], input[type=radio] { accent-color:#5b83e6; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
   .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .spacer { flex:1; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; } .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 14px; }
   #login { max-width:440px; margin:8vh auto; }
   #app { display:none; padding:16px; gap:16px; grid-template-columns:330px 1fr; height:100%; }
-  #side { overflow:auto; } #main { overflow:auto; }
+  #app { grid-template-columns:300px 1fr; } #side { overflow:auto; } #main { overflow:auto; }
   .item { padding:10px 12px; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .item:hover { background:var(--raised); } .item.on { background:linear-gradient(90deg,#2a1d55,#1c2c52); }
   .badge { font-size:12px; padding:2px 8px; border-radius:99px; background:#2b2b31; color:var(--muted); white-space:nowrap; }
@@ -47,11 +54,18 @@
   .poster { position:relative; flex:0 0 auto; width:74px; height:111px; border-radius:8px; overflow:hidden; background:#2b2b31; }
   .poster img { width:100%; height:100%; object-fit:cover; display:block; } .poster .noimg { font-size:11px; padding:6px; color:var(--muted); }
   .poster .x { position:absolute; top:3px; right:3px; padding:0 6px; line-height:18px; border-radius:6px; background:rgba(0,0,0,.7); }
-  .homeBar { position:sticky; top:-20px; z-index:5; margin:-20px -20px 10px; padding:16px 20px 12px; background:var(--panel); border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; }
+  .homeBar { position:sticky; top:-26px; z-index:5; margin:-26px -28px 10px; padding:18px 28px 12px; background:color-mix(in srgb, var(--panel) 96%, transparent); backdrop-filter:blur(20px); border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; }
   .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; } .seg button { border:none; border-radius:0; background:transparent; } .seg button.on { background:var(--raised); font-weight:600; }
   .poster.wide { width:172px; height:97px; } .poster.square { width:97px; height:97px; } .poster.bad { opacity:.35; outline:1px dashed var(--warn); outline-offset:-1px; }
   .poster .cap { position:absolute; inset:auto 0 0 0; padding:14px 6px 4px; font-size:11px; line-height:1.2; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
   .folderCard { margin:8px 0; background:var(--panel); } .folderCard.dragging { opacity:.4; } .folderCard.dropTarget { border-color:var(--blue); } .folderCard.hiddenRow { opacity:.55; }
+  .folderCard .folderCard { background:var(--raised); border-inline-start:3px solid var(--blue); } .folderCard .inside { margin:6px 0 0 30px; overflow-wrap:anywhere; }
+  .posterWork { display:grid; grid-template-columns:minmax(110px, 190px) minmax(220px, 360px) 1fr; gap:18px; margin-top:12px; } .posterNow, #posterCanvas { width:100%; border-radius:12px; display:block; box-shadow:0 14px 40px rgba(0,0,0,.45); }
+  .posterIdeas { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:12px; margin-top:10px; } .posterIdeas button { padding:0; border-radius:10px; overflow:hidden; aspect-ratio:2/3; } .posterIdeas canvas { width:100%; height:100%; display:block; }
+  .posterGrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:16px; margin-top:10px; } .posterGrid figure { margin:0; background:var(--raised); border:1px solid var(--line); border-radius:12px; overflow:hidden; } .posterGrid figure.used { border-color:var(--blue); }
+  .posterGrid img { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; } .posterGrid figcaption { padding:10px; display:flex; flex-direction:column; gap:4px; } .posterGrid figcaption .row { gap:6px; margin-top:4px; } .posterGrid button { padding:6px 10px; font-size:13px; }
+  button.poster { padding:0; } .poster.chosen { outline:3px solid var(--blue); outline-offset:-3px; } @media (max-width:1100px) { .posterWork { grid-template-columns:1fr 2fr; } .posterWork > :last-child { grid-column:1 / -1; } }
+  .tree { margin-top:8px; } .tree ul { margin:4px 0; padding-inline-start:18px; } .tree li { margin:3px 0; font-size:13px; }
   .choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin-top:8px; } .choices button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:start; }
   .gallery { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin-top:12px; max-height:60vh; overflow:auto; } .gallery button { padding:0; overflow:hidden; aspect-ratio:16/9; } .gallery img { width:100%; height:100%; object-fit:cover; display:block; }
   dialog.wide { width:1080px; } .tv { background:#0b0b0d; border-radius:12px; margin-top:12px; padding:0 22px 22px; max-height:72vh; overflow:auto; }
@@ -64,14 +78,17 @@
   details.setting > summary { display:flex; align-items:center; gap:10px; } details.setting > summary .hint { flex:1; font-weight:400; }
   .settingsPart { margin-top:26px; } .settingsPart h3 { margin:0; } .settingsPart p { margin:2px 0 0; }
   @media (max-width:640px) { details.setting > summary { flex-wrap:wrap; } details.setting > summary .name { flex:1; } details.setting > summary .hint { order:3; flex-basis:100%; } }
-  #main .loading { color:var(--muted); }
+  /* A light passes over the word while something is on its way. */
+  .loading { color:transparent !important; background:linear-gradient(100deg, #6d6d78 35%, #e6e6ee 50%, #6d6d78 65%) 0 0 / 250% 100%; background-clip:text; -webkit-background-clip:text; animation:sweep 1.5s linear infinite; width:fit-content; }
+  @keyframes sweep { from { background-position:130% 0; } to { background-position:-30% 0; } }
   /* Phones and narrow windows: list on top, details below, one column forms, scrollable tables. */
   @media (max-width: 860px) {
     #app { grid-template-columns: minmax(0, 1fr); height: auto; padding: 10px; gap: 10px; }
     #side, #main { overflow: visible; }
+    .tabs { flex-direction:row; overflow-x:auto; margin:12px -14px; padding:0 14px 12px; scrollbar-width:none; } button.tab { flex:none; gap:8px; padding:9px 12px; }
     #side #sideContent { max-height: 40vh; overflow: auto; }
     .grid2, .grid3 { grid-template-columns: 1fr; }
-    .panel { padding: 14px; min-width: 0; }
+    .panel, #main { padding: 14px; min-width: 0; }
     .homeBar { top:0; margin:-14px -14px 10px; padding:14px 14px 10px; }
     #main table { display: block; overflow-x: auto; white-space: nowrap; }
     button { padding: 10px 14px; }
@@ -100,14 +117,15 @@
 <main id="app">
   <aside class="panel" id="side">
     <div class="row"><div class="brand"><div class="chip"></div><h2>Nachos</h2></div><span class="spacer"></span><button id="logoutBtn">Sign out</button></div>
-    <div class="row" style="margin-top:12px">
-      <button class="tab on" data-tab="people">People</button>
-      <button class="tab" data-tab="sources">Sources</button>
-      <button class="tab" data-tab="home">Home screen</button>
-      <button class="tab" data-tab="subtitles">Subtitles</button>
-      <button class="tab" data-tab="settings">Settings</button>
-      <button class="tab" data-tab="activity">Activity</button>
-    </div>
+    <nav class="tabs" aria-label="Pages">
+      <button class="tab on" data-tab="people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2 .8 3.2 2.7 3.5 5.5"/></svg><span>People</span></button>
+      <button class="tab" data-tab="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="13.5" width="18" height="6.5" rx="2"/><path d="M7 7.25h.01M7 16.75h.01"/></svg><span>Sources</span></button>
+      <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8 20h8M7 12.5h3M12.5 12.5h3"/></svg><span>Home screen</span></button>
+      <button class="tab" data-tab="subtitles"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 14.5h5M14.5 14.5H17M7 11h3M12.5 11H17"/></svg><span>Subtitles</span></button>
+      <button class="tab" data-tab="posters"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 16h7M10 13h4"/><circle cx="12" cy="8" r="1.8"/></svg><span>Posters</span></button>
+      <button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Settings</span></button>
+      <button class="tab" data-tab="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></svg><span>Activity</span></button>
+    </nav>
     <div id="sideContent" style="margin-top:12px"></div>
     <p style="margin:16px 0 0"><span id="dashVersion" class="muted small" title="If this isn't the newest version, the browser is showing an old copy: reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac)."></span></p>
   </aside>
@@ -185,7 +203,7 @@ const MESSAGES = {
   server_redirects: "The media server address redirects; use the final address.", server_unreachable: "The media server can't be reached from the internet.",
   unknown_action: "The deployed function is older than this dashboard. Redeploy it (Settings shows which).",
   settings_unreadable: "The database didn't return the settings: this account isn't an admin in this project, or the settings row is missing. Run 01_nachos_schema.sql again in the SQL Editor.",
-  addon_unknown: "the address of this add-on is missing", addon_unreachable: "The add-on didn't answer. Check the address, or try again later.", addon_refused: "The add-on refused the address (an old or changed link?). Copy its install link again.",
+  picture_unavailable: "TMDB didn't give this picture. Choose another artwork.", picture_too_big: "This picture is too large. Choose another artwork.", addon_unknown: "the address of this add-on is missing", addon_unreachable: "The add-on didn't answer. Check the address, or try again later.", addon_refused: "The add-on refused the address (an old or changed link?). Copy its install link again.",
   addon_list_missing: "the add-on no longer has this list", addon_list_empty: "the list is empty now", addon_not_json: "That address didn't answer like an add-on. Use the link that ends in manifest.json.", addon_answer_too_big: "The add-on's answer was too big.",
   addon_titles_unknown: "TMDB knows none of the list's titles", not_an_addon: "That address isn't an add-on.", bad_addon_address: "Paste the add-on's whole address (https://…/manifest.json).",
   addon_on_home_network: "That address is inside a home network, where your server can't reach it. Use the add-on's internet address.", later: "not read yet",
@@ -332,6 +350,9 @@ function render() {
   } else if (tab === "subtitles") {
     side.append(el("p", { class: "muted small" }, "Pick a movie or an episode, compare subtitles from every provider with how well each matches the video, preview them, and add your own. A default subtitle is picked first on every device."));
     renderSubtitles();
+  } else if (tab === "posters") {
+    side.append(el("p", { class: "muted small" }, "Make a Hebrew poster for a title that has none: its real artwork, with the Hebrew name set in proper lettering. The original stays as it is, and you can go back to it at any time."));
+    renderPosters();
   } else if (tab === "settings") {
     side.append(el("p", { class: "muted small" }, "Keys and options for every app, grouped by what they're for. Open a group to change it."));
     renderSettings();
@@ -378,13 +399,13 @@ async function renderPerson() {
           run(async () => { await fn("admin_delete_user", { userId: p.user_id }); selected = null; await reload(); }, "Deleted.") }, "Delete")));
 
   // Sources assigned
-  const box = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+  const box = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
   main.append(el("h3", {}, "Sources"), box);
-  const devBox = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+  const devBox = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
   main.append(el("h3", {}, "Devices"), devBox);
   const prefBox = el("div");
   main.append(el("h3", {}, "Preferences"), prefBox);
-  const profBox = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+  const profBox = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
   main.append(el("h3", {}, "Profiles"), profBox);
   renderProfiles(p, profBox);
 
@@ -623,7 +644,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v27";
+const DASHBOARD_VERSION = "v28";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -636,7 +657,7 @@ async function loadSettings() {
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
 // (telegram didn't change since v25.)
-const EXPECTED_FUNCTIONS = { nachos: "v27", subtitles: "v27", telegram: "v25" };
+const EXPECTED_FUNCTIONS = { nachos: "v28", subtitles: "v28", telegram: "v25" };
 function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
@@ -853,7 +874,7 @@ async function tmdbKeyBox(onSaved) {
 }
 
 async function renderHome() {
-  const main = $("main"); main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "muted" }, "Loading…"));
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "muted loading" }, "Loading…"));
   let st;
   try { st = await loadSettings(); } catch (e) { main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "badge off" }, msg(e))); return; }
   const published = st.home_layout && Array.isArray(st.home_layout.rows) ? st.home_layout : null;
@@ -872,7 +893,8 @@ const copyOf = (x) => JSON.parse(JSON.stringify(x));
 
 /** Lists that are due are read again when this tab opens, not only when an app starts. */
 async function refreshDueLists() {
-  if (!homeState.publishedCollections.some((c) => (c.folders || []).some((f) => (f.sources || []).some((s) => s.from)))) return;
+  // (Also when something published before v28 still waits to be turned into titles every app can show.)
+  if (!homeState.publishedCollections.some((c) => allCards(c.folders).some((f) => (f.sources || []).some((s) => s.from || isServerList(s))))) return;
   try {
     const r = await request("POST", "/functions/v1/nachos", { action: "refresh_lists" });
     if (!r?.changed) return;
@@ -944,15 +966,18 @@ async function saveHomeDraft() {
 async function publishHome() {
   const { st, draft } = homeState, change = homeChanges();
   if (!draft.rows.some((r) => !r.hidden)) throw new Error("Keep at least one row visible.");
+  // Lists only some apps can open become titles first, so every device gets the same cards.
+  if (homeState.collections.some((c) => allCards(c.folders).some((f) => (f.sources || []).some((s) => isServerList(s) && addonOf(listOf(s).addonId))))) await fillFromAddons(homeState.collections).catch(() => undefined);
   const all = checkedCollections(), out = publishable(all);
-  const empty = out.flatMap((c) => c.folders.filter((f) => cardProblem(f)).map((f) => `${nameOf(c, "en")} → ${nameOf(f, "en")}: ${cardProblem(f)}`));
+  if (homeChanges().collections) change.collections = true;
+  const empty = out.flatMap((c) => allCards(c.folders).filter((f) => cardProblem(f)).map((f) => `${nameOf(c, "en")} → ${nameOf(f, "en")}: ${cardProblem(f)}`));
   if (empty.length && !confirm(`${count(empty.length, "card")} will not appear on any device:\n\n${empty.slice(0, 12).join("\n")}${empty.length > 12 ? "\n…" : ""}\n\nPublish anyway?`)) return;
   const now = new Date().toISOString();
   const layout = { version: now, ...JSON.parse(layoutJson(draft)) };
   const save = { home_layout: layout, home_layout_draft: JSON.parse(layoutJson(draft)), home_layout_published_at: now };
   if (change.collections) save.collections = out;
   // Hidden cards live in the draft only: the devices never get them.
-  if (change.canDraft) save.collections_draft = all.some((c) => c.folders?.some((f) => f.hidden)) ? all : null;
+  if (change.canDraft) save.collections_draft = all.some((c) => allCards(c.folders).some((f) => f.hidden)) ? all : null;
   await rest.update("nachos_settings", "id=eq.1", save);
   const back = await loadSettings();
   if (back.home_layout?.version !== now || !sameCollections(out, back.collections || [], true)) throw new Error("The database didn't keep everything that was published. Run the latest 01_nachos_schema.sql, then publish again.");
@@ -964,9 +989,24 @@ async function publishHome() {
 /** The collections as they are stored; refused when one can't be shown or together they are too large. */
 function checkedCollections() {
   const list = copyOf(homeState.collections);
-  for (const c of list) for (const f of c.folders || []) if (!nameOf(f, "en").trim()) throw new Error(`A card in "${nameOf(c, "en")}" has no name.`);
+  for (const c of list) for (const f of allCards(c.folders)) if (!nameOf(f, "en").trim()) throw new Error(`A card in "${nameOf(c, "en")}" has no name.`);
   if (new Blob([JSON.stringify(list)]).size > MAX_COLLECTIONS_BYTES) throw new Error("The collections are too large together (over 2.5 MB).");
   return list;
+}
+
+/**
+ * What a device says it really made of the published collections. Having the newest settings is not
+ * the same: an app can have them and still not be able to open a card.
+ */
+function shownBy(d) {
+  const say = (kind, text, title) => el("span", { class: "badge " + kind, title: title || "" }, text);
+  if (!homeState.publishedCollections.length) return el("span", { class: "muted small" }, "The apps' own");
+  if (!("shown_version" in d)) return el("span", { class: "muted small" }, "Run the latest SQL to see this");
+  if (!d.shown_at) return el("span", { class: "muted small" }, "It hasn't said (apps from v28 on do)");
+  const missing = Array.isArray(d.shown_missing) ? d.shown_missing : [], all = homeState.publishedCollections.reduce((n, c) => n + allCards(c.folders).length, 0);
+  if (d.shown_version !== homeState.st.collections_version) return say("warn", "An earlier version", `Said ${fmtDate(d.shown_at)}`);
+  if (missing.length) return el("div", {}, say("warn", `${d.shown_cards} of ${all} cards`), el("div", { class: "muted small", dir: "auto" }, `Can't show: ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? "…" : ""}`));
+  return say(d.shown_cards ? "ok" : "off", d.shown_cards ? `All ${count(d.shown_cards, "card")}` : "None");
 }
 
 // Who has it: each device tells the version of the settings it holds whenever it asks for news.
@@ -982,9 +1022,9 @@ function devicesBox() {
       box.replaceChildren(
         el("p", {}, devices.length ? el("span", { class: "badge " + (have === devices.length ? "ok" : "warn"), id: "devicesHave" }, `${have} of ${count(devices.length, "device")} up to date`) : "No device has signed in yet.",
           devices.length && have < devices.length ? el("span", { class: "muted small" }, "  The others take it the next time the app is open, within minutes.") : null),
-        el("details", {}, el("summary", { class: "small" }, "Each device"), el("table", {}, el("tr", {}, el("th", {}, "Person"), el("th", {}, "Device"), el("th", {}, "Last seen"), el("th", {}, "")),
+        el("details", {}, el("summary", { class: "small" }, "Each device"), el("table", {}, el("tr", {}, el("th", {}, "Person"), el("th", {}, "Device"), el("th", {}, "Last seen"), el("th", {}, "Settings"), el("th", {}, "Collections it shows")),
           ...rows.map(({ d, has }) => el("tr", {}, el("td", {}, (() => { const p = people.find((x) => x.user_id === d.account_id); return p?.display_name || p?.username || "?"; })()), el("td", {}, d.model || "Device"), el("td", {}, fmtDate(d.last_seen)),
-            el("td", {}, el("span", { class: "badge " + (has ? "ok" : "warn") }, has ? "Has the newest" : d.config_version == null ? "Not known yet" : "Waiting")))))));
+            el("td", {}, el("span", { class: "badge " + (has ? "ok" : "warn") }, has ? "Has the newest" : d.config_version == null ? "Not known yet" : "Waiting")), el("td", {}, shownBy(d)))))));
       // Right after publishing: look again until everyone who is on has it.
       if (homeState.watch && Date.now() - homeState.watch < 10 * 60_000 && have < devices.length && box.isConnected) setTimeout(look, 15_000);
     } catch (e) { box.replaceChildren(el("p", { class: "muted small" }, msg(e))); }
@@ -1021,7 +1061,7 @@ function describeField(o) {
 /** Everything with a name of its own: rows, collections, cards and the lists inside them. */
 function namedThings() {
   const out = homeState.draft.rows.filter((r) => r.title);
-  for (const c of homeState.collections) { out.push(c); for (const f of c.folders || []) { out.push(f); out.push(...(f.sources || []).filter((s) => s.title)); } }
+  for (const c of homeState.collections) { out.push(c); for (const f of allCards(c.folders)) { out.push(f); out.push(...(f.sources || []).filter((s) => s.title)); } }
   return out;
 }
 const HE_WORDS = Object.fromEntries(("Action=אקשן|Action & adventure=אקשן והרפתקאות|Adventure=הרפתקאות|Animation=אנימציה|Animated=אנימציה|Anime=אנימה|Comedy=קומדיה|Comedies=קומדיות|Crime=פשע|Documentary=תיעודי|Documentaries=סרטים תיעודיים|Drama=דרמה|Family=משפחה|Fantasy=פנטזיה|History=היסטוריה|Horror=אימה|Music=מוזיקה|Musicals=מחזות זמר|Mystery=מסתורין|Romance=רומנטיקה|Romantic comedy=קומדיה רומנטית|Science fiction=מדע בדיוני|Sci-Fi=מדע בדיוני|Sci-fi & fantasy=מדע בדיוני ופנטזיה|Thriller=מותחן|Thrillers=מותחנים|War=מלחמה|War & politics=מלחמה ופוליטיקה|Western=מערבון|Westerns=מערבונים|Kids=ילדים|Reality=ריאליטי|Soap=אופרות סבון|Sports=ספורט|Superheroes=גיבורי על|Superhero=גיבורי על|" +
@@ -1087,7 +1127,7 @@ function homeRowCard(r, i) {
     : r.type === "genre" ? `${r.media === "tv" ? "Shows" : "Movies"}: ${(r.media === "tv" ? TV_GENRES : MOVIE_GENRES).find((g) => g[0] === r.genre)?.[1] || r.genre}`
     : r.type === "network" ? `Shows from ${NETWORKS.find((n) => n[0] === r.network)?.[1] || "network " + r.network}`
     : r.type === "recent" ? `Newest ${r.media === "tv" ? "shows" : "movies"} on the person's server`
-    : own ? count((own.folders || []).filter((f) => !f.hidden).length, "card")
+    : own ? structureText({ folders: (own.folders || []).filter((f) => !f.hidden) })
     : r.type === "collection" ? (collectionName(r.id) ? "Built into the apps" : "Shows nothing: the collection was deleted")
     : r.type === "custom" ? count((r.items || []).length, "title") : r.type;
   const card = el("div", { class: "card homeRow" + (r.hidden ? " hiddenRow" : ""), draggable: "true" });
@@ -1106,7 +1146,8 @@ function homeRowCard(r, i) {
       if (r.type === "collection" && draft.rows.filter((x) => x.type === "collection").length === 1) r.hidden = true; else draft.rows.splice(i, 1);
       drawHome();
     } }, r.type === "collection" ? "Take off Home" : "Delete")),
-    el("div", { class: "muted small", style: "margin:4px 0 0 30px" }, what + (r.hidden ? " · hidden" : "")));
+    el("div", { class: "row", style: "margin:4px 0 0 30px" }, el("span", { class: "muted small" }, what + (r.hidden ? " · hidden" : "")), el("span", { class: "spacer" }),
+      r.type === "collection" || r.type === "recent" ? null : tick(r.ranked === true, (on) => { if (on) r.ranked = true; else delete r.ranked; }, "Top 10: number the first ten")));
   if (r._open && r.type === "genre") {
     const media = el("select", {}, el("option", { value: "movie" }, "Movies"), el("option", { value: "tv" }, "Shows"));
     media.value = r.media === "tv" ? "tv" : "movie";
@@ -1177,7 +1218,7 @@ function customEditor(r, changed = drawHome) {
   const q = el("input", { placeholder: "Search a movie or show to add", dir: "auto" });
   const search = async () => {
     const term = q.value.trim(); if (!term) return;
-    results.replaceChildren(el("p", { class: "muted small" }, "Searching…"));
+    results.replaceChildren(el("p", { class: "muted small loading" }, "Searching…"));
     const o = await tmdbGet("search/multi", { query: term, include_adult: "false" }).catch((e) => { toast(msg(e), true); return { results: [] }; });
     const hits = o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8);
     results.replaceChildren(...(hits.length ? hits.map((x) =>
@@ -1260,9 +1301,16 @@ function readSource(s, notes) {
   return null;
 }
 
+/** Cards can hold cards: a collection, its cards, the cards inside those and theirs. No deeper. */
+const MAX_LEVELS = 3;
+/** Every card in [folders], the ones inside other cards too, each before its own. */
+const allCards = (folders) => (folders || []).flatMap((f) => [f, ...allCards(f.folders)]);
+/** The names other programs give to "the cards inside this one". */
+const INNER_KEYS = ["folders", "subfolders", "subFolders", "children", "collections", "lists", "groups"];
+
 /** What the apps need for the rows of these cards: { addons: [ids], trakt: true|false }. */
 function sourceNeeds(folders) {
-  const all = folders.flatMap((f) => f.sources || f.catalogSources || []);
+  const all = allCards(folders).flatMap((f) => f.sources || f.catalogSources || []);
   return { addons: [...new Set(all.filter((s) => s.addonId && (!s.provider || String(s.provider).toLowerCase() === "addon")).map((s) => s.addonId))],
     trakt: all.some((s) => String(s.provider).toLowerCase() === "trakt") };
 }
@@ -1271,28 +1319,47 @@ function sourceNeeds(folders) {
 function readNuvio(list) {
   const out = [], skipped = [], seen = new Map();
   list.forEach((c, i) => {
+    if (c && typeof c === "object" && !Array.isArray(c) && !Array.isArray(c.folders)) {
+      const key = INNER_KEYS.find((k) => Array.isArray(c[k]) && c[k].some((x) => x && typeof x === "object"));
+      if (key) { const { [key]: folders, ...rest } = c; c = { ...rest, folders }; }
+    }
     if (!c || typeof c !== "object" || Array.isArray(c) || !Array.isArray(c.folders)) { skipped.push(`Item ${i + 1} isn't a collection (it has no cards).`); return; }
     const notes = new Set();
     const title = typeof c.title === "string" && c.title.trim() ? c.title.trim().slice(0, 120) : `Collection ${i + 1}`;
     if (title === `Collection ${i + 1}` && c.title !== title) notes.add("it had no name");
     const ids = new Set();
-    const folders = c.folders.map((f, k) => {
+    const isRow = (x) => x && typeof x === "object" && (x.addonId || x.provider || x.tmdbSourceType || x.traktListId);
+    const readCard = (f, where, level) => {
       if (!f || typeof f !== "object" || Array.isArray(f)) { notes.add("a card that couldn't be read was left out"); return null; }
       const rows = Array.isArray(f.sources) ? f.sources : Array.isArray(f.catalogSources) ? f.catalogSources : [];
-      const sources = rows.map((s) => readSource(s, notes)).filter(Boolean);
-      let id = typeof f.id === "string" && f.id ? f.id : `card-${i + 1}-${k + 1}`;
+      const inner = [], given = { ...f };
+      for (const key of INNER_KEYS) if (Array.isArray(given[key])) { inner.push(...given[key]); delete given[key]; }
+      // A list of lists can also hide among the rows; and what is called "lists" can be plain rows.
+      const holds = (x) => x && typeof x === "object" && !isRow(x) && ["sources", "catalogSources", ...INNER_KEYS].some((k) => Array.isArray(x[k]));
+      const cards = [...inner.filter((x) => !isRow(x)), ...rows.filter(holds)];
+      const sources = [...rows.filter((x) => !holds(x)), ...inner.filter(isRow)].map((s) => readSource(s, notes)).filter(Boolean);
+      let id = typeof f.id === "string" && f.id ? f.id : `card-${i + 1}-${where}`;
       while (ids.has(id)) id += "-2";
       ids.add(id);
       const shape = TILE_SHAPES[String(f.tileShape || "").toLowerCase()];
       if (f.tileShape && !shape) notes.add(`unknown card shape "${String(f.tileShape).slice(0, 20)}" became square`);
-      const card = { ...f, id, title: typeof f.title === "string" && f.title.trim() ? f.title.trim() : `Card ${k + 1}`, tileShape: shape || "SQUARE", sources };
+      const name = [f.title, f.name].find((t) => typeof t === "string" && t.trim());
+      const card = { ...given, id, title: name ? name.trim() : `Card ${String(where).split("-").pop()}`, tileShape: shape || "SQUARE", sources };
       delete card.catalogSources; // the same rows in the older form; "sources" is what the apps read first
+      const inside = cards.map((x, n) => readCard(x, `${where}-${n + 1}`, level + 1)).filter(Boolean);
+      if (inside.length && level < MAX_LEVELS) card.folders = inside;
+      else if (inside.length) {
+        // Too deep for a TV remote: what is in there becomes lists of this card, nothing is lost.
+        card.sources.push(...allCards(inside).flatMap((x) => x.sources.map((s) => ({ ...s, title: s.title || x.title }))));
+        notes.add(`cards more than ${MAX_LEVELS} levels deep became lists of the card above them`);
+      }
       for (const key of ["coverImageUrl", "focusGifUrl", "heroBackdropUrl", "heroVideoUrl", "titleLogoUrl"]) {
         if (card[key] && !webAddress(card[key])) { notes.add("a picture that isn't a web address was left out"); card[key] = null; }
       }
       return card;
-    }).filter(Boolean);
-    const empty = folders.filter((f) => !f.sources.length).length;
+    };
+    const folders = c.folders.map((f, k) => readCard(f, `${k + 1}`, 1)).filter(Boolean);
+    const empty = folders.filter((f) => !f.sources.length && !f.folders?.length).length;
     if (empty) notes.add(empty === folders.length ? "none of its cards has content" : `${empty} card${empty > 1 ? "s have" : " has"} no content yet`);
     const collection = { ...c, id: typeof c.id === "string" && c.id ? c.id : `imported-${i + 1}`, title, folders };
     if (collection.backdropImageUrl && !webAddress(collection.backdropImageUrl)) { collection.backdropImageUrl = null; notes.add("a picture that isn't a web address was left out"); }
@@ -1392,7 +1459,7 @@ function addToHome(id) {
   placeAll();
   if (!isPlaced(id)) homeState.draft.rows.push({ key: newKey(), type: "collection", id, title: "", hidden: false });
 }
-const cover = (f) => webAddress(f.coverImageUrl) || posterOf((f.sources || []).find((s) => s.provider === "nachos")?.items?.[0]?.poster);
+const cover = (f) => webAddress(f.coverImageUrl) || (f.folders?.length && !(f.sources || []).length ? cover(f.folders[0]) : "") || posterOf((f.sources || []).find((s) => s.provider === "nachos")?.items?.[0]?.poster);
 const covers = (folders, n = 8) => el("div", { class: "posters", dir: homeLang === "he" ? "rtl" : "ltr" }, ...folders.slice(0, n).map((f) => { const p = cardProblem(f), name = nameOf(f);
   return el("div", { class: `poster ${({ LANDSCAPE: "wide", SQUARE: "square" })[f.tileShape] || ""}${p ? " bad" : ""}`, title: p ? `${name}: ${p}` : name },
     cover(f) ? el("img", { src: cover(f), alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
@@ -1404,7 +1471,15 @@ const covers = (folders, n = 8) => el("div", { class: "posters", dir: homeLang =
 // where they came from, and the server brings them up to date every day).
 const listsFn = (action, args = {}) => request("POST", "/functions/v1/nachos", { action, ...args });
 const isAddonList = (s) => !!s.addonId && (!s.provider || String(s.provider).toLowerCase() === "addon");
-const listOf = (o) => ({ addonId: o.addonId, type: o.type, catalogId: o.catalogId, ...(o.genre && String(o.genre).toLowerCase() !== "none" ? { genre: o.genre } : {}) });
+/** An MDBList list, or an actor's shows: only some apps can open those, so the server reads them as well. */
+function serverList(s) {
+  if (String(s.provider || "").toLowerCase() !== "tmdb") return null;
+  const type = String(s.mediaType).toUpperCase() === "TV" ? "tv" : "movie", kind = String(s.tmdbSourceType || "").toLowerCase();
+  if (Number(s.mdbList) > 0) return { addonId: "mdblist", type, catalogId: [...new Set([s.mdbList, ...String(s.mdbMore || "").split(",")].map((x) => String(x).trim()).filter((x) => /^\d{1,12}$/.test(x)))].join(",") };
+  return type === "tv" && (kind === "person" || kind === "director") && Number(s.tmdbId) > 0 ? { addonId: "tmdb", type, catalogId: `${kind}:${Number(s.tmdbId)}` } : null;
+}
+const isServerList = (s) => isAddonList(s) || !!serverList(s);
+const listOf = (o) => serverList(o) || ({ addonId: o.addonId, type: o.type, catalogId: o.catalogId, ...(o.genre && String(o.genre).toLowerCase() !== "none" ? { genre: o.genre } : {}) });
 const listId = (o) => JSON.stringify(listOf(o));
 const listProblems = new Map(); // listId → why it can't be read
 async function loadListAddons(needs = []) {
@@ -1412,15 +1487,17 @@ async function loadListAddons(needs = []) {
   homeState.addons = r.addons || [];
   return homeState.addons;
 }
-const addonOf = (id) => (homeState.addons || []).find((a) => a.id === id);
-const listName = (o) => { const l = addonOf(o.addonId)?.lists?.find((x) => x.type === o.type && x.id === o.catalogId); return [l?.name || o.catalogId, o.genre && String(o.genre).toLowerCase() !== "none" ? o.genre : ""].filter(Boolean).join(" · "); };
+const OWN_LISTS = { mdblist: { id: "mdblist", name: "MDBList", lists: [] }, tmdb: { id: "tmdb", name: "TMDB", lists: [] } };
+const addonOf = (id) => OWN_LISTS[id] || (homeState.addons || []).find((a) => a.id === id);
+const listName = (o) => { const l = addonOf(o.addonId)?.lists?.find((x) => x.type === o.type && x.id === o.catalogId); return [l?.name || (o.addonId === "mdblist" ? `MDBList ${o.catalogId}` : o.catalogId) || nameOf(o), o.genre && String(o.genre).toLowerCase() !== "none" ? o.genre : ""].filter(Boolean).join(" · "); };
 /** The add-ons these collections need whose address the server doesn't have. */
-const unknownAddons = (collections) => [...new Set(collections.flatMap((c) => (c.folders || []).flatMap((f) => (f.sources || []).filter(isAddonList).map((s) => s.addonId))))].filter((id) => !addonOf(id));
+const unknownAddons = (collections) => [...new Set(collections.flatMap((c) => allCards(c.folders).flatMap((f) => (f.sources || []).filter(isAddonList).map((s) => s.addonId))))].filter((id) => !addonOf(id));
 
 /** The titles of a list as the sources of a card: movies and shows apart, like everywhere in the apps. */
 function sourcesFromList(list, items, name, old = {}) {
-  const { provider: _p, addonId: _a, type: _t, catalogId: _c, genre: _g, items: _i, from: _f, mediaType: _m, title: _n, ...rest } = old;
-  return [["movie", "MOVIE"], ["tv", "TV"]].map(([media, mediaType]) => ({ ...rest, provider: "nachos", title: name, mediaType, items: slimItems(items.filter((x) => x.media === media)), from: listOf(list) })).filter((s) => s.items.length);
+  const { provider: _p, addonId: _a, type: _t, catalogId: _c, genre: _g, items: _i, from: _f, mediaType: _m, title: _n, tmdbSourceType: _s, tmdbId: _d, mdbList: _l, mdbMore: _o, filters: _r, sortBy: _b, ...rest } = old;
+  if (rest.ranked === undefined && Number(rest.limit) === 10) rest.ranked = true;
+  return [["movie", "MOVIE"], ["tv", "TV"]].map(([media, mediaType]) => ({ ...rest, provider: "nachos", title: name, mediaType, items: slimItems(items.filter((x) => x.media === media).slice(0, Number(rest.limit) > 0 ? Number(rest.limit) : undefined)), from: listOf(list) })).filter((s) => s.items.length);
 }
 /** The apps need only the numbers; names and posters stay for the first ones, for this page. */
 const slimItems = (items) => items.map(({ media: _, ...x }, i) => (i < 12 ? x : { id: x.id }));
@@ -1428,7 +1505,7 @@ const slimItems = (items) => items.map(({ media: _, ...x }, i) => (i < 12 ? x : 
 /** Reads every add-on list in these cards that can be read. Says how it went: { done, failed: [names] }. */
 async function fillFromAddons(collections, say = () => {}, fresh = false) {
   const spots = [];
-  for (const c of collections) for (const f of c.folders || []) for (const s of f.sources || []) if (isAddonList(s) && addonOf(s.addonId)) spots.push([f, s]);
+  for (const c of collections) for (const f of allCards(c.folders)) for (const s of f.sources || []) if (isServerList(s) && addonOf(listOf(s).addonId)) spots.push([f, s]);
   const lists = [...new Map(spots.map(([, s]) => [listId(s), listOf(s)])).values()], answers = new Map();
   let waiting = lists, before = -1;
   while (waiting.length && waiting.length !== before) {
@@ -1443,9 +1520,9 @@ async function fillFromAddons(collections, say = () => {}, fresh = false) {
   const failed = new Set();
   for (const [f, s] of spots) {
     const id = listId(s), a = answers.get(id);
-    if (!a?.items.length) { listProblems.set(id, a?.problem || "later"); failed.add(listName(s)); continue; }
+    if (!a?.items.length) { listProblems.set(id, a?.problem || "later"); failed.add(nameOf(s) || listName(listOf(s))); continue; }
     listProblems.delete(id);
-    f.sources.splice(f.sources.indexOf(s), 1, ...sourcesFromList(s, a.items, s.title || listName(s), s));
+    f.sources.splice(f.sources.indexOf(s), 1, ...sourcesFromList(listOf(s), a.items, s.title || listName(s), s));
   }
   say("");
   return { done: lists.length - failed.size, failed: [...failed] };
@@ -1453,8 +1530,9 @@ async function fillFromAddons(collections, say = () => {}, fresh = false) {
 
 /** Why a card can't be shown on any device ("" when it can). */
 function cardProblem(f) {
-  const all = f.sources || f.catalogSources || [];
-  if (!all.length) return "it is empty";
+  const all = f.sources || f.catalogSources || [], inside = (f.folders || []).filter((x) => !x.hidden);
+  if (inside.some((x) => !cardProblem(x))) return "";
+  if (!all.length) return inside.length ? "none of the cards inside it can be shown" : "it is empty";
   if (all.some((s) => (s.provider === "nachos" ? s.items?.length : String(s.provider).toLowerCase() === "tmdb"))) return "";
   const list = all.find(isAddonList);
   if (list) return addonOf(list.addonId) ? `its list couldn't be read (${MESSAGES[listProblems.get(listId(list))] || "not read yet"})` : `the address of the add-on "${list.addonId}" is missing`;
@@ -1463,7 +1541,7 @@ function cardProblem(f) {
 }
 
 /** What the devices get: without the hidden cards and this page's own notes. */
-const publishable = (list) => list.map((c) => ({ ...c, folders: (c.folders || []).filter((f) => !f.hidden).map(({ hidden: _, ...f }) => f) }));
+const publishable = (list) => { const out = (folders) => (folders || []).filter((f) => !f.hidden).map(({ hidden: _, folders: inner, ...f }) => (inner?.length ? { ...f, folders: out(inner) } : f)); return list.map((c) => ({ ...c, folders: out(c.folders) })); };
 /** Equal, whatever the order the database keeps the fields in. Lists the server refreshes count by where they come from, unless [exact]. */
 function sameCollections(a, b, exact = false) {
   const plain = (list) => JSON.stringify(list, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([key]) => exact || !(key === "items" && v.from)).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
@@ -1472,8 +1550,8 @@ function sameCollections(a, b, exact = false) {
 /** The draft's add-on lists take over what the server published since. */
 function takeNewerTitles(draft, published) {
   const key = (s) => `${listId(s.from)}|${s.mediaType}`, now = new Map();
-  for (const c of published) for (const f of c.folders || []) for (const s of f.sources || []) if (s.from && s.items) now.set(key(s), s.items);
-  for (const c of draft) for (const f of c.folders || []) for (const s of f.sources || []) if (s.from && now.has(key(s)) && !s.without && !s.limit) s.items = copyOf(now.get(key(s)));
+  for (const c of published) for (const f of allCards(c.folders)) for (const s of f.sources || []) if (s.from && s.items) now.set(key(s), s.items);
+  for (const c of draft) for (const f of allCards(c.folders)) for (const s of f.sources || []) if (s.from && now.has(key(s)) && !s.without && !s.limit) s.items = copyOf(now.get(key(s)));
 }
 
 /** Asks for the address of each add-on that is still unknown; reads its lists as soon as it's there. */
@@ -1538,7 +1616,7 @@ function collectionCard(c) {
   const placedAny = homeState.draft.rows.some((r) => r.type === "collection");
   const row = homeState.draft.rows.find((r) => r.type === "collection" && r.id === c.id);
   const onHome = !placedAny || (row && !row.hidden);
-  const bad = (c.folders || []).filter((f) => !f.hidden && cardProblem(f));
+  const bad = allCards(c.folders).filter((f) => !f.hidden && cardProblem(f));
   box.append(el("div", { class: "row" }, title,
     el("span", { class: "badge " + (onHome ? "ok" : "") }, onHome ? "On Home" : "Not on Home"),
     el("button", { onclick: () => {
@@ -1548,18 +1626,64 @@ function collectionCard(c) {
     } }, onHome ? "Take off Home" : "Put on Home"),
     el("button", { onclick: () => { open ? openCollections.delete(c.id) : openCollections.add(c.id); drawHome(); } }, open ? "Done" : "Edit"),
     el("button", { class: "danger", onclick: () => { if (!confirm(`Delete "${nameOf(c)}"?`)) return; own.splice(own.indexOf(c), 1); homeState.draft.rows = homeState.draft.rows.filter((r) => r.type !== "collection" || r.id !== c.id); drawHome(); } }, "Delete")),
-    el("div", { class: "muted small", style: "margin:4px 0" }, count((c.folders || []).length, "card"), (c.folders || []).some((f) => f.hidden) ? ` · ${c.folders.filter((f) => f.hidden).length} hidden` : ""),
+    el("div", { class: "muted small", style: "margin:4px 0" }, structureText(c), allCards(c.folders).some((f) => f.hidden) ? ` · ${allCards(c.folders).filter((f) => f.hidden).length} hidden` : ""),
     bad.length && !unknownAddons([c]).length ? el("p", { class: "small", style: "color:#f0d79a; margin:4px 0" }, `${count(bad.length, "card")} won't appear on any device: ${bad.slice(0, 3).map((f) => `${nameOf(f)} (${cardProblem(f)})`).join("; ")}${bad.length > 3 ? "…" : ""}`) : null);
-  if (!open) { box.append(covers((c.folders || []).filter((f) => !f.hidden), 14)); return box; }
+  if (!open) { box.append(covers((c.folders || []).filter((f) => !f.hidden), 14), structureTree(c)); return box; }
   const view = el("select", {}, el("option", { value: "FOLLOW_LAYOUT" }, "Rows, like Home"), el("option", { value: "TABBED_GRID" }, "A grid with tabs"));
   view.value = c.viewMode === "TABBED_GRID" ? "TABBED_GRID" : "FOLLOW_LAYOUT";
   view.onchange = () => { c.viewMode = view.value; };
   box.append(describeField(c), el("div", { class: "grid2" }, el("label", {}, "Opening a card shows", view), pictureField("Background picture (optional)", c, "backdropImageUrl")));
-  c.folders = c.folders || [];
-  const grid = el("div", { class: "cards" });
-  c.folders.forEach((f, k) => grid.append(folderCard(c, f, k)));
-  box.append(grid, el("button", { style: "margin-top:8px", onclick: () => { const f = { id: newId(), title: "New card", tileShape: c.folders[0]?.tileShape || "POSTER", hideTitle: false, sources: [] }; c.folders.push(f); openCollections.add(f.id); drawHome(); } }, "+ Add a card"));
+  box.append(cardsEditor(c, c, 1));
   return box;
+}
+/** The cards of [parent] (a collection, or a card with cards in it), in their order, and a place to add one. */
+function cardsEditor(c, parent, level) {
+  parent.folders = parent.folders || [];
+  const grid = el("div", { class: "cards" });
+  parent.folders.forEach((f, k) => grid.append(folderCard(c, f, k, parent, level)));
+  return el("div", {}, grid, el("button", { style: "margin-top:8px", onclick: () => { const f = { id: newId(), title: "New card", tileShape: parent.folders[0]?.tileShape || parent.tileShape || "POSTER", hideTitle: false, sources: [] }; parent.folders.push(f); openCollections.add(f.id); drawHome(); } }, level > 1 ? "+ Add a card inside" : "+ Add a card"));
+}
+
+// ── What is inside what ──
+const sourceKind = (s) => (s.provider === "nachos" && !s.from ? "picked" : "list");
+/** "12 cards · 4 with cards inside · 30 lists". */
+function structureText(c) {
+  const all = allCards(c.folders), inner = all.length - (c.folders || []).length, lists = all.flatMap((f) => f.sources || f.catalogSources || []).filter((s) => sourceKind(s) === "list").length;
+  return [count((c.folders || []).length, "card"), inner ? `${count(inner, "card")} inside other cards` : "", lists ? count(lists, "list") : ""].filter(Boolean).join(" · ");
+}
+/** Everything in a collection as a tree: cards, the cards inside them, and every card's lists by name. */
+function structureTree(c) {
+  if (!(c.folders || []).length) return null;
+  const branch = (f) => {
+    const rows = f.sources || f.catalogSources || [], picked = rows.filter((s) => sourceKind(s) === "picked").reduce((n, s) => n + (s.items?.length || 0), 0), problem = f.hidden ? "" : cardProblem(f);
+    return el("li", {}, el("b", { dir: "auto" }, nameOf(f)), isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null, f.hidden ? el("span", { class: "muted" }, " hidden") : null, problem ? el("span", { class: "badge warn", title: problem }, "Not shown") : null,
+      el("ul", {}, picked ? el("li", { class: "muted" }, `${count(picked, "title")} picked by you`) : null,
+        ...rows.filter((s) => sourceKind(s) === "list").map((s) => { const [name, what] = sourceText(s); return el("li", {}, el("span", { dir: "auto" }, name || "List"), el("span", { class: "muted" }, `  ${what}`), isTop10(f, s) && !isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null); }),
+        ...(f.folders || []).map(branch)));
+  };
+  return el("details", { class: "tree" }, el("summary", { class: "small muted" }, "What is inside"), el("ul", {}, ...c.folders.map(branch)));
+}
+/** Is this card (or this list of it) a Top 10? The same rule as in the apps: its own mark, then the card's. */
+function isTop10(f, s) {
+  if (!s) return f.ranked === true;
+  return s.ranked ?? f.ranked ?? (Number(s.limit) === 10 || !!s.top);
+}
+const tick = (on, change, ...text) => { const box = el("input", { type: "checkbox", checked: on, style: "width:auto" }); box.onchange = () => { change(box.checked); drawHome(); }; return el("label", { class: "row small", style: "margin:4px 0; color:var(--text)" }, box, ...text); };
+
+/** Puts card [f] of [from] somewhere else in the same collection: into another card, or out of the one it is in. */
+function moveCardMenu(c, f, from) {
+  const depth = (x) => 1 + Math.max(0, ...(x.folders || []).map(depth)), choices = [];
+  if (from !== c) choices.push([c, "The collection itself"]);
+  const look = (list, level, path) => { for (const x of list || []) {
+    if (x === f) continue;
+    if (x !== from && level + depth(f) <= MAX_LEVELS) choices.push([x, [...path, nameOf(x)].join(" › ")]);
+    look(x.folders, level + 1, [...path, nameOf(x)]);
+  } };
+  look(c.folders, 1, []);
+  if (!choices.length) return null;
+  const pick = el("select", { "aria-label": "Move this card" }, el("option", { value: "" }, "Leave it here"), ...choices.map(([, t], i) => el("option", { value: String(i) }, `Inside: ${t}`)));
+  pick.onchange = () => { const to = choices[Number(pick.value)]?.[0]; if (pick.value === "" || !to) return; from.folders.splice(from.folders.indexOf(f), 1); (to.folders = to.folders || []).push(f); openCollections.add(to.id); drawHome(); };
+  return el("label", {}, "Where the card is", pick);
 }
 
 /** An address, or a file from this computer (kept in your Supabase storage, like the profile pictures). */
@@ -1595,24 +1719,30 @@ function coverGallery(f) {
   $("dlg").classList.add("wide"); $("dlg").showModal();
 }
 
-function folderCard(c, f, k) {
+function folderCard(c, f, k, parent = c, level = 1) {
   const open = openCollections.has(f.id);
   f.sources = f.sources || f.catalogSources || []; delete f.catalogSources;
-  const move = (d) => { const j = k + d; if (j < 0 || j >= c.folders.length) return; [c.folders[k], c.folders[j]] = [c.folders[j], c.folders[k]]; drawHome(); };
+  const move = (d) => { const j = k + d, list = parent.folders; if (j < 0 || j >= list.length) return; [list[k], list[j]] = [list[j], list[k]]; drawHome(); };
   const title = nameField(f, "Card name", { style: "flex:1; min-width:140px" });
   title.onchange = drawHomeSoon;
   const picked = f.sources.filter((s) => s.provider === "nachos" && !s.from).reduce((n, s) => n + s.items.length, 0), lists = f.sources.filter((s) => s.provider !== "nachos" || s.from).length, problem = cardProblem(f);
   const box = el("div", { class: `card folderCard${f.hidden ? " hiddenRow" : ""}`, draggable: open ? "false" : "true" }, el("div", { class: "row" },
     el("span", { class: "handle", title: "Drag to move" }, "⋮⋮"),
     cover(f) ? el("img", { src: cover(f), alt: "", draggable: "false", style: "height:44px; border-radius:6px", referrerpolicy: "no-referrer" }) : null, title,
-    el("span", { class: "muted small" }, [picked ? count(picked, "title") : "", lists ? count(lists, "list") : ""].filter(Boolean).join(", ") || "empty"),
+    el("span", { class: "muted small" }, [picked ? count(picked, "title") : "", lists ? count(lists, "list") : "", f.folders?.length ? `${count(f.folders.length, "card")} inside` : ""].filter(Boolean).join(", ") || "empty"),
+    isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null,
     problem && !f.hidden ? el("span", { class: "badge warn", title: problem }, "Not shown") : null,
     el("button", { title: "Up", "aria-label": "Move up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", "aria-label": "Move down", onclick: () => move(1) }, "↓"),
     el("button", { onclick: () => { if (f.hidden) delete f.hidden; else f.hidden = true; drawHome(); } }, f.hidden ? "Show" : "Hide"),
     el("button", { onclick: () => { open ? openCollections.delete(f.id) : openCollections.add(f.id); drawHome(); } }, open ? "Done" : "Edit"),
-    el("button", { class: "danger", onclick: () => { c.folders.splice(k, 1); drawHome(); } }, "Delete")));
-  dragToSort(box, "card-" + c.id, k, c.folders, box);
-  if (!open) return box;
+    el("button", { class: "danger", onclick: () => { if (f.folders?.length && !confirm(`Delete "${nameOf(f)}" and the ${count(allCards(f.folders).length, "card")} inside it?`)) return; parent.folders.splice(k, 1); drawHome(); } }, "Delete")));
+  dragToSort(box, "card-" + parent.id, k, parent.folders, box);
+  if (!open) {
+    // What is in it, by name, without opening it.
+    const names = [...f.sources.filter((s) => sourceKind(s) === "list").map((s) => sourceText(s)[0]), ...(f.folders || []).map((x) => `▸ ${nameOf(x)}`)].filter(Boolean);
+    if (names.length) box.append(el("div", { class: "muted small inside", dir: "auto" }, names.slice(0, 8).join(" · ") + (names.length > 8 ? ` · and ${names.length - 8} more` : "")));
+    return box;
+  }
   const shape = el("select", {}, el("option", { value: "POSTER" }, "Poster (tall)"), el("option", { value: "LANDSCAPE" }, "Wide"), el("option", { value: "SQUARE" }, "Square"));
   shape.value = f.tileShape || "SQUARE"; shape.onchange = () => { f.tileShape = shape.value; drawHome(); };
   const hide = el("input", { type: "checkbox", checked: !!f.hideTitle, style: "width:auto" }); hide.onchange = () => { f.hideTitle = hide.checked; drawHome(); };
@@ -1620,7 +1750,10 @@ function folderCard(c, f, k) {
     el("div", { class: "grid2" }, pictureField("Cover", f, "coverImageUrl", () => coverGallery(f)), el("label", {}, "Card shape", shape)),
     el("div", { class: "grid2" }, pictureField("Wide picture behind the page (optional)", f, "heroBackdropUrl"), pictureField("Title logo (optional)", f, "titleLogoUrl")),
     el("label", { class: "row" }, hide, "The cover already has the name on it (don't write it under the card)"),
-    titlesEditor(f), listsEditor(f));
+    moveCardMenu(c, f, parent),
+    tick(isTop10(f), (on) => { if (on) f.ranked = true; else { delete f.ranked; } for (const s of f.sources) delete s.ranked; if (!on) for (const s of f.sources) if (isTop10(f, s)) s.ranked = false; }, "This card is a Top 10: its first ten titles are numbered 1 to 10, in this order"),
+    titlesEditor(f), listsEditor(f),
+    level < MAX_LEVELS ? el("div", {}, el("h3", {}, "Cards inside this card"), el("p", { class: "muted small" }, "They stand in a row at the top of its page, above its own lists. Drag them to set their order."), cardsEditor(c, f, level + 1)) : null);
   return box;
 }
 
@@ -1644,6 +1777,7 @@ const sourceText = (s) => {
   const provider = String(s.provider || "addon").toLowerCase();
   if (s.from) return [listName(s.from), `${count(s.items.length, s.mediaType === "TV" ? "show" : "movie")} from ${addonOf(s.from.addonId)?.name || s.from.addonId}, brought up to date every day`];
   if (provider === "addon") return [listName(s), `From ${addonOf(s.addonId)?.name || `the add-on ${s.addonId}`}: ${listProblems.has(listId(s)) ? MESSAGES[listProblems.get(listId(s))] || "not read" : addonOf(s.addonId) ? "not read yet" : "its address is missing"}`];
+  if (serverList(s)) return [nameOf(s) || listName(listOf(s)), listProblems.has(listId(s)) ? `${addonOf(listOf(s).addonId).name}: ${MESSAGES[listProblems.get(listId(s))] || "not read"}` : `${addonOf(listOf(s).addonId).name} · ${String(s.mediaType).toUpperCase() === "TV" ? "shows" : "movies"}`];
   if (provider === "trakt") return [s.title || `Trakt list ${s.traktListId}`, "Trakt list"];
   const kind = { LIST: "TMDB list", COLLECTION: "Film series", COMPANY: "Studio", NETWORK: "TV network", DISCOVER: "TMDB search", PERSON: "Actor", DIRECTOR: "Director" }[String(s.tmdbSourceType).toUpperCase()];
   return [nameOf(s) || kind, `${kind} · ${String(s.mediaType).toUpperCase() === "TV" ? "shows" : "movies"}`];
@@ -1665,6 +1799,7 @@ function listsEditor(f) {
         if (same.length > 1) { const ids = new Set(); same[0].items = same.flatMap((x) => x.items).filter((x) => !ids.has(x.id) && ids.add(x.id)); f.sources = f.sources.filter((x) => !same.slice(1).includes(x)); }
         drawHome();
       }) }, "Edit by hand") : null,
+      tick(isTop10(f, s), (on) => { s.ranked = on; }, "Top 10"),
       el("button", { title: "Remove this list", "aria-label": `Remove ${name}`, onclick: () => { f.sources.splice(i, 1); drawHome(); } }, "×")));
     if (s.from) box.append(el("div", { class: "posters" }, ...s.items.slice(0, 12).map((it) => { const t = posterTile({ poster_path: it.poster, title: it.title });
       t.append(el("button", { class: "x", title: "Leave this title out", "aria-label": `Leave out ${it.title}`, onclick: () => { s.without = [...(s.without || []), it.id]; s.items = s.items.filter((x) => x.id !== it.id); drawHome(); } }, "×")); return t; })));
@@ -1765,9 +1900,9 @@ function drawImport(box, r, name) {
     const how = el("select", { style: "width:auto" }, ...(dup === "changed" ? [["replace", "Replace the one here"], ["add", "Keep both"]] : [["add", dup ? "Add it as another one" : "Add"]]).map(([v, t]) => el("option", { value: v }, t)));
     const say = { same: "Already here, exactly the same", changed: "Already here, but different", name: "Another collection here has this name" }[dup];
     const warn = [...notes, needs.addons.length ? `gets its titles from: ${needs.addons.join(", ")}` : "", needs.trakt ? "has Trakt lists (only TVs signed in to Trakt can show them)" : ""].filter(Boolean);
-    return { collection, take, how, node: el("div", { class: "card importItem" }, el("div", { class: "row" }, el("label", { class: "row", style: "margin:0; flex:1; color:var(--text)" }, take, el("b", {}, collection.title), el("span", { class: "muted small" }, count(collection.folders.length, "card"))),
+    return { collection, take, how, node: el("div", { class: "card importItem" }, el("div", { class: "row" }, el("label", { class: "row", style: "margin:0; flex:1; color:var(--text)" }, take, el("b", {}, collection.title), el("span", { class: "muted small" }, structureText(collection))),
       say ? el("span", { class: "badge warn" }, say) : null, dup ? how : null),
-      warn.length ? el("ul", { class: "muted small", style: "margin:6px 0; padding-inline-start:18px" }, ...warn.map((w) => el("li", {}, w))) : null, covers(collection.folders.map((f) => ({ ...f, sources: [{ provider: "tmdb" }] })))) };
+      warn.length ? el("ul", { class: "muted small", style: "margin:6px 0; padding-inline-start:18px" }, ...warn.map((w) => el("li", {}, w))) : null, covers(collection.folders.map((f) => ({ ...f, sources: [{ provider: "tmdb" }] }))), structureTree(collection)) };
   });
   const home = el("input", { type: "checkbox", checked: true, style: "width:auto" }), state = el("span", { class: "small muted" });
   const go = el("button", { class: "primary", onclick: () => run(async () => {
@@ -1801,11 +1936,12 @@ function drawImport(box, r, name) {
 }
 /** A collection as its file had it: filled lists back to "list X of add-on Y". */
 function asExported(c) {
-  return { ...c, folders: (c.folders || []).map((f) => { const seen = new Set(); return { ...f, sources: (f.sources || []).map((s) => {
+  const card = (f) => { const seen = new Set(); return { ...f, ...(f.folders ? { folders: f.folders.map(card) } : {}), sources: (f.sources || []).map((s) => {
     if (!s.from) return s;
     const id = listId(s.from); if (seen.has(id)) return null; seen.add(id);
     const { provider: _p, title: _t, titles: _h, mediaType: _m, items: _i, from, ...rest } = s; return { ...rest, ...from };
-  }).filter(Boolean) }; }) };
+  }).filter(Boolean) }; };
+  return { ...c, folders: (c.folders || []).map(card) };
 }
 
 function drawStremioImport(box, r, name, close) {
@@ -1844,6 +1980,323 @@ function drawStremioImport(box, r, name, close) {
       r.repeated ? ` ${r.repeated} repeated entries are counted once.` : "", r.removed ? ` ${r.removed} removed or only-watched titles are left out.` : "", r.other ? ` ${r.other} entries that aren't movies or shows with an IMDb number are left out.` : ""),
     el("label", {}, "Name", title), el("details", {}, el("summary", { class: "small" }, "Choose titles"), el("div", { style: "max-height:260px; overflow:auto" }, ...boxes.map(([, , n]) => n))), status,
     el("div", { class: "row" }, go, el("button", { onclick: close }, "Cancel"))));
+}
+
+// ───────────── Hebrew posters (v28) ─────────────
+// The artwork stays exactly as it is (TMDB has most posters without any lettering); the Hebrew title
+// is set on it here, in the browser, with real fonts. No AI and nothing to pay for: an AI that paints
+// a poster changes the picture and still misspells Hebrew. A finished poster is a new file in your own
+// storage, so TMDB's original is never touched, and the apps use it once it is put "in use".
+
+const POSTER_BUCKET = "nachos-posters";
+const POSTER_W = 1000, POSTER_H = 1500;
+/** Free fonts with Hebrew letters made for titles (Google Fonts, Open Font License). */
+const POSTER_FONTS = { "Karantina": "700", "Heebo": "900", "Rubik": "800", "Secular One": "400", "Suez One": "400", "Frank Ruhl Libre": "900", "Fredoka": "700", "Assistant": "600", "Noto Serif Hebrew": "800" };
+/**
+ * The looks. fit: "block" sets every line to the full width (a stacked film title), "even" keeps one
+ * size. rule: a thin line between the title and the small words. track: space between letters (em).
+ */
+const POSTER_LOOKS = {
+  tall: { name: "Tall and tight", font: "Karantina", fit: "block", track: 0, lead: 0.80, max: 430, fill: "white" },
+  bold: { name: "Bold blocks", font: "Heebo", fit: "block", track: -0.02, lead: 0.92, max: 300, fill: "accentLast" },
+  classic: { name: "Classic serif", font: "Frank Ruhl Libre", fit: "even", track: 0, lead: 1.0, max: 215, fill: "gold", rule: true },
+  modern: { name: "Clean", font: "Secular One", fit: "even", track: 0, lead: 1.04, max: 200, fill: "white", rule: true },
+  epic: { name: "Epic", font: "Suez One", fit: "even", track: 0.01, lead: 1.0, max: 230, fill: "metal" },
+  quiet: { name: "Quiet drama", font: "Noto Serif Hebrew", fit: "even", track: 0.03, lead: 1.12, max: 150, fill: "white" },
+  playful: { name: "Playful", font: "Fredoka", fit: "even", track: -0.01, lead: 0.96, max: 245, fill: "bright", outline: true },
+};
+/** The looks that suit a kind of film best, first the best one. */
+const LOOKS_BY_GENRE = { 16: ["playful", "tall"], 10751: ["playful", "modern"], 35: ["playful", "bold"], 27: ["tall", "quiet"], 53: ["tall", "modern"], 80: ["tall", "classic"], 28: ["bold", "epic"], 12: ["epic", "bold"], 878: ["modern", "bold"], 14: ["epic", "classic"],
+  10749: ["classic", "quiet"], 18: ["quiet", "classic"], 36: ["classic", "epic"], 10752: ["epic", "classic"], 37: ["epic", "tall"], 99: ["modern", "quiet"], 10402: ["bold", "modern"], 10759: ["bold", "epic"], 10765: ["epic", "modern"], 10764: ["bold", "modern"] };
+
+// ── setting the title (poster:start; no page here, so test/test_posters.mjs can run it) ──
+/** Hebrew words that belong to the next one: a line never ends with them. */
+const HE_GLUE = new Set("של את על אל עם אם כי לא גם או כל בן בת מי מה זה זו יש אין עד בין רק כמו אני הוא היא".split(" "));
+/** "שר הטבעות: שני הצריחים" is a name and a second, smaller one. */
+function splitTitle(title) {
+  const t = String(title || "").trim().replace(/\s+/g, " ");
+  const m = t.match(/^(.{2,}?)\s*(?::|\s[-–—]\s|\s\|\s)\s*(.{2,})$/);
+  return m ? { main: m[1].trim(), sub: m[2].trim() } : { main: t, sub: "" };
+}
+/** Every way to put the words on 1 to 4 lines, leaving out those that end a line with a word that leans on the next. */
+function lineChoices(text, most = 4) {
+  const words = text.split(" ").filter(Boolean), out = [];
+  const go = (at, lines) => {
+    if (at === words.length) { out.push(lines); return; }
+    if (lines.length === most) return;
+    for (let to = at + 1; to <= words.length; to++) {
+      if (to < words.length && HE_GLUE.has(words[to - 1])) continue;
+      if (to < words.length && lines.length === most - 1) continue;
+      go(to, [...lines, words.slice(at, to).join(" ")]);
+    }
+  };
+  if (words.length > 12) return [text.match(/.{1,22}(?:\s|$)/g)?.map((x) => x.trim()).filter(Boolean).slice(0, 6) || [text]];
+  go(0, []);
+  return out.length ? out : [[words.join(" ")]];
+}
+/**
+ * The lines and their sizes that fill [box] best. [measure](text) = its width at size 1.
+ * "block": each line as wide as the box, but no line more than 2.4 times another. "even": one size for all.
+ */
+function setTitle(text, look, box, measure, forced = null) {
+  const choices = forced ? [forced] : lineChoices(text);
+  let best = null;
+  for (const lines of choices) {
+    const widths = lines.map((l) => measure(l) + Math.max(0, [...l].length - 1) * look.track);
+    let sizes;
+    if (look.fit === "block") {
+      sizes = widths.map((w) => Math.min(look.max, box.w / w));
+      const low = Math.min(...sizes); sizes = sizes.map((s) => Math.min(s, low * 2.4));
+    } else { const s = Math.min(look.max, box.w / Math.max(...widths)); sizes = lines.map(() => s); }
+    let height = sizes.reduce((n, s) => n + s * look.lead, 0);
+    if (height > box.h) { const k = box.h / height; sizes = sizes.map((s) => s * k); height = box.h; }
+    const used = sizes.map((s, i) => s * widths[i]);
+    // Large letters and lines of about one length are good; many lines and near-empty ones are not.
+    const area = sizes.reduce((n, s, i) => n + s * used[i], 0), ragged = 1 - Math.min(...used) / Math.max(...used), smallest = Math.min(...sizes);
+    const score = area / (box.w * box.h) + smallest / look.max * 0.8 - ragged * (look.fit === "block" ? 0.1 : 0.45) - (lines.length - 1) * 0.05;
+    if (!best || score > best.score) best = { lines, sizes, widths: used, height, score };
+  }
+  return best;
+}
+/** Where the picture is calmer, for the title: "top" or "bottom". [grey] is w × h brightness values. */
+function calmSide(grey, w, h) {
+  const busy = (from, to) => { let n = 0, sum = 0; for (let y = Math.floor(h * from); y < Math.floor(h * to) - 1; y++) for (let x = 0; x < w - 1; x++) { const i = y * w + x; sum += Math.abs(grey[i] - grey[i + 1]) + Math.abs(grey[i] - grey[i + w]); n++; } return sum / Math.max(1, n); };
+  // Titles stand at the bottom unless the top is clearly calmer.
+  return busy(0.04, 0.32) < busy(0.66, 0.96) * 0.55 ? "top" : "bottom";
+}
+/** The liveliest hue (0–359) in RGBA pixels; null for a grey picture. */
+function livelyHue(px) {
+  const sum = new Float32Array(24); let n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255, hi = Math.max(r, g, b), c = hi - Math.min(r, g, b); n++;
+    if (hi < 0.15 || c < 0.12) continue;
+    const h = hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4;
+    sum[Math.min(23, Math.floor(h * 4))] += c * c;
+  }
+  const best = sum.indexOf(Math.max(...sum));
+  return sum[best] < n * 0.004 ? null : (best + 0.5) * 15;
+}
+/** Only the titles that really are in Hebrew: TMDB gives the original name back when it has none. */
+const hebrewTitle = (t) => (/[\u05d0-\u05ea]/.test(t || "") ? t.trim() : "");
+// ── poster:end ──
+
+const posterState = { hits: null, title: null, library: null, design: null };
+let posterFonts = null;
+/** The fonts, asked for only when this page is opened; a poster is never drawn before its font is there. */
+function loadPosterFonts() {
+  return (posterFonts ??= (async () => {
+    const link = el("link", { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?" + Object.entries(POSTER_FONTS).map(([f, w]) => `family=${f.replace(/ /g, "+")}:wght@${w}`).join("&") + "&display=swap" });
+    await new Promise((ok, no) => { link.onload = ok; link.onerror = () => no(new Error("The title fonts couldn't be loaded from fonts.googleapis.com. Check the connection and open this page again.")); document.head.append(link); });
+    await Promise.all(Object.entries(POSTER_FONTS).map(([f, w]) => document.fonts.load(`${w} 100px "${f}"`, "אבגד 2")));
+  })().catch((e) => { posterFonts = null; throw e; }));
+}
+const pictures = new Map();
+/** A TMDB picture this page may draw with (straight from TMDB, or else through your own server). */
+function artPicture(path, size) {
+  const id = size + path;
+  if (!pictures.has(id)) pictures.set(id, (async () => {
+    let blob;
+    try { const r = await fetch(`https://image.tmdb.org/t/p/${size}${path}`, { mode: "cors" }); if (!r.ok) throw 0; blob = await r.blob(); }
+    catch { const r = await fn("admin_picture", { path, size }); blob = new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: r.type }); }
+    return createImageBitmap(blob);
+  })().catch((e) => { pictures.delete(id); throw e; }));
+  return pictures.get(id);
+}
+/** What the picture itself says: its liveliest colour and where a title disturbs it least. */
+function readArt(img, design) {
+  const w = 48, h = 72, c = el("canvas", { width: w, height: h }), g = c.getContext("2d", { willReadFrequently: true });
+  placeArt(g, w, h, img, design);
+  const px = g.getImageData(0, 0, w, h).data, grey = new Float32Array(w * h);
+  for (let i = 0; i < grey.length; i++) grey[i] = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
+  return { hue: livelyHue(px), side: calmSide(grey, w, h) };
+}
+/** The picture over the whole poster; [design].zoom, .x and .y (0–100) choose the part of it. */
+function placeArt(g, w, h, img, design) {
+  const k = Math.max(w / img.width, h / img.height) * (design.zoom || 1), iw = img.width * k, ih = img.height * k;
+  g.drawImage(img, -(iw - w) * (design.x ?? 50) / 100, -(ih - h) * (design.y ?? 50) / 100, iw, ih);
+}
+const hsl = (h, s, l, a = 1) => `hsl(${h} ${s}% ${l}% / ${a})`;
+
+async function drawPoster(canvas, design) {
+  await loadPosterFonts();
+  const img = await artPicture(design.art, design.wide ? "w1280" : "w780"), W = canvas.width, H = canvas.height, k = W / POSTER_W, g = canvas.getContext("2d");
+  const art = readArt(img, design), look = POSTER_LOOKS[design.look] || POSTER_LOOKS.modern, hue = design.hue ?? art.hue, side = design.side === "auto" || !design.side ? art.side : design.side;
+  const plain = hue === null, h = hue ?? 220;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = "high";
+  placeArt(g, W, H, img, design);
+  g.setTransform(k, 0, 0, k, 0, 0); g.direction = "rtl"; g.textAlign = "center"; g.textBaseline = "alphabetic";
+  // The title, measured first: the shade behind it is only as tall as it needs.
+  const font = (size, f = look.font) => `${POSTER_FONTS[f]} ${size}px "${f}"`;
+  const measure = (t) => { g.letterSpacing = "0px"; g.font = font(100); return g.measureText(t).width / 100; };
+  const { main, sub } = design.sub === undefined ? splitTitle(design.title) : { main: design.title, sub: design.sub };
+  const typed = main.includes("\n") ? main.split("\n").map((x) => x.trim()).filter(Boolean) : null;
+  const scale = (design.size || 100) / 100, box = { w: 840 * Math.min(1.1, scale), h: 520 * scale };
+  const set = setTitle(main.replace(/\n/g, " "), { ...look, max: look.max * scale }, box, measure, typed);
+  const small = [sub && { text: sub, size: Math.min(64, set.sizes[0] * 0.42), alpha: 1 }, design.original && { text: design.original, size: 34, alpha: 0.82, track: 5, ltr: !isHebrew(design.original) }, design.tagline && { text: design.tagline, size: 42, alpha: 0.9 }].filter(Boolean);
+  for (const s of small) { g.font = font(s.size, "Assistant"); g.letterSpacing = `${s.track || 0}px`; const w = g.measureText(s.text).width; if (w > 860) s.size *= 860 / w; }
+  const gapTop = look.rule && small.length ? 64 : 34, smallH = small.reduce((n, s) => n + s.size * 1.45, 0) + (small.length ? gapTop : 0), total = set.height + smallH;
+  const lift = (design.lift ?? 0) * 6, margin = 92;
+  const top = side === "top" ? margin + lift : side === "middle" ? (POSTER_H - total) / 2 - lift : POSTER_H - margin - total - lift;
+  // A shade in the picture's own colour, easing in so no edge shows.
+  const deep = (a) => hsl(h, plain ? 8 : 46, 7, a), strong = (design.shade ?? 85) / 100, reach = total + 420;
+  const ease = [[0, 0], [0.18, 0.05], [0.36, 0.20], [0.54, 0.46], [0.72, 0.74], [0.88, 0.92], [1, 1]];
+  if (side === "middle") {
+    const s = g.createRadialGradient(500, top + total / 2, 0, 500, top + total / 2, 900);
+    s.addColorStop(0, deep(0.72 * strong)); s.addColorStop(0.5, deep(0.42 * strong)); s.addColorStop(1, deep(0)); g.fillStyle = s; g.fillRect(0, 0, POSTER_W, POSTER_H);
+  } else {
+    const from = side === "top" ? Math.min(POSTER_H, top + total + 340) : Math.max(0, top - 340), to = side === "top" ? 0 : POSTER_H;
+    const s = g.createLinearGradient(0, from, 0, from + (to - from));
+    for (const [at, a] of ease) s.addColorStop(at, deep(a * 0.96 * strong));
+    g.fillStyle = s; g.fillRect(0, Math.min(from, to), POSTER_W, Math.abs(to - from));
+    // The other end is a little darker too, so the whole poster holds together.
+    const other = side === "top" ? [POSTER_H, POSTER_H - 260] : [0, 220], o = g.createLinearGradient(0, other[0], 0, other[1]);
+    o.addColorStop(0, deep(0.42 * strong)); o.addColorStop(1, deep(0)); g.fillStyle = o; g.fillRect(0, Math.min(...other), POSTER_W, 260);
+  }
+  // The title.
+  const fill = design.fill || look.fill, accent = plain ? "#f0d9a4" : hsl(h, 88, 70);
+  let y = top;
+  set.lines.forEach((line, i) => {
+    const size = set.sizes[i]; g.font = font(size); g.letterSpacing = `${look.track * size}px`;
+    const m = g.measureText(line), rise = m.actualBoundingBoxAscent, drop = m.actualBoundingBoxDescent;
+    const base = y + (size * look.lead - (rise + drop)) / 2 + rise;
+    const paint = () => {
+      const up = (stops) => { const x = g.createLinearGradient(0, base - rise, 0, base + drop); stops.forEach(([a, c]) => x.addColorStop(a, c)); return x; };
+      if (fill === "gold") return up([[0, "#fff3d2"], [0.5, "#edca83"], [1, "#b98a3f"]]);
+      if (fill === "metal") return up([[0, "#ffffff"], [0.46, "#dfe5ee"], [0.54, "#aab4c4"], [1, "#eef2f8"]]);
+      if (fill === "bright") return up([[0, "#ffffff"], [0.35, hsl(h, 95, 82)], [1, plain ? "#ffd23f" : hsl(h, 92, 62)]]);
+      if (fill === "accent" || (fill === "accentLast" && i === set.lines.length - 1 && set.lines.length > 1)) return accent;
+      return "#ffffff";
+    };
+    // A soft shadow far out, a tight one close by: it reads on any picture without looking outlined.
+    g.save(); g.shadowColor = deep(0.75); g.shadowBlur = 54 * k; g.shadowOffsetY = 10 * k; g.fillStyle = deep(0.9); g.fillText(line, 500, base); g.restore();
+    if (look.outline) { g.save(); g.lineJoin = "round"; g.lineWidth = size * 0.13; g.strokeStyle = plain ? "#1c1d24" : hsl(h, 60, 15); g.strokeText(line, 500, base); g.restore(); }
+    g.save(); g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 8 * k; g.shadowOffsetY = 3 * k; g.fillStyle = paint(); g.fillText(line, 500, base); g.restore();
+    y += size * look.lead;
+  });
+  g.letterSpacing = "0px";
+  if (small.length) {
+    if (look.rule) { const r = g.createLinearGradient(360, 0, 640, 0); r.addColorStop(0, "transparent"); r.addColorStop(0.5, accent); r.addColorStop(1, "transparent"); g.fillStyle = r; g.fillRect(360, y + 30, 280, 3); }
+    y += gapTop;
+    for (const s of small) { g.font = font(s.size, "Assistant"); g.letterSpacing = `${s.track || 0}px`; g.direction = s.ltr ? "ltr" : "rtl"; g.fillStyle = `rgba(255,255,255,${s.alpha})`; g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 10 * k; g.fillText(s.text, 500, y + s.size); y += s.size * 1.45; }
+    g.shadowBlur = 0; g.shadowColor = "transparent"; g.letterSpacing = "0px"; g.direction = "rtl";
+  }
+  return { side, hue: art.hue, lines: set.lines };
+}
+
+/** Suggestions: the best looks for this kind of title on its best artworks, each combination once. */
+function posterIdeas(t, round) {
+  const suited = [...new Set([...(t.genres || []).flatMap((g) => LOOKS_BY_GENRE[g] || []), ...Object.keys(POSTER_LOOKS)])], arts = t.arts.length ? t.arts : [], out = [];
+  for (let i = 0; i < 6 && arts.length; i++) {
+    const n = round * 6 + i, look = suited[n % suited.length], a = arts[(Math.floor(n / 2) + Math.floor(n / suited.length)) % arts.length];
+    out.push({ art: a.path, wide: a.wide, lettered: a.lettered, look, title: t.he || "", side: "auto", size: 100, shade: 85, zoom: 1, x: 50, y: 50 });
+  }
+  return out;
+}
+
+async function openPosterTitle(kind, id) {
+  const path = `${kind === "movie" ? "movie" : "tv"}/${id}`;
+  const [he, en] = await Promise.all([tmdbGet(path, { language: "he-IL", append_to_response: "images", include_image_language: "null,he,en" }), tmdbGet(path, { language: "en-US" })]);
+  const good = (list, min) => (list || []).filter((x) => x.width >= min).sort((a, b) => (b.vote_average || 0) * Math.log10(10 + (b.vote_count || 0)) - (a.vote_average || 0) * Math.log10(10 + (a.vote_count || 0)));
+  const im = he.images || {}, bare = good(im.posters, 700).filter((x) => !x.iso_639_1), wide = good(im.backdrops, 1200).filter((x) => !x.iso_639_1), lettered = good(im.posters, 700).filter((x) => x.iso_639_1);
+  posterState.title = {
+    kind, id, key: `${kind}:tmdb:${id}`, he: hebrewTitle(he.title || he.name), en: en.title || en.name, original: he.original_title || he.original_name, year: (en.release_date || en.first_air_date || "").slice(0, 4),
+    overview: he.overview || en.overview, tagline: hebrewTitle(he.tagline), genres: (en.genres || []).map((g) => g.id), genreNames: (en.genres || []).map((g) => g.name).join(", "), poster: en.poster_path, hebrewPosters: good(im.posters, 300).filter((x) => x.iso_639_1 === "he").length,
+    arts: [...bare.slice(0, 14).map((x) => ({ path: x.file_path })), ...wide.slice(0, 8).map((x) => ({ path: x.file_path, wide: true })), ...(bare.length || wide.length ? [] : lettered.slice(0, 6).map((x) => ({ path: x.file_path, lettered: true })))],
+  };
+  posterState.round = 0; posterState.design = posterIdeas(posterState.title, 0)[0] || null;
+  drawPosterEditor();
+}
+
+async function savePoster(use) {
+  const t = posterState.title, d = posterState.design;
+  if (!d.title.trim()) throw new Error("Write the Hebrew title first.");
+  const canvas = el("canvas", { width: POSTER_W, height: POSTER_H }); await drawPoster(canvas, d);
+  const as = (type, q) => new Promise((ok) => canvas.toBlob(ok, type, q));
+  let blob = await as("image/webp", 0.92); if (blob?.type !== "image/webp") blob = await as("image/jpeg", 0.92);
+  if (!blob || blob.size > 3_000_000) throw new Error("The finished picture is too large.");
+  const path = `${t.kind}/${t.id}/he-${newKey()}${newKey()}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
+  await uploadFile(POSTER_BUCKET, path, blob);
+  const row = await rest.insert("nachos_posters", { item_key: t.key, lang: "he", title: d.title.replace(/\s+/g, " ").trim().slice(0, 300), path, design: { ...d, en: t.en, year: t.year } });
+  if (use) await rpc("nachos_admin_use_poster", { p_item: t.key, p_lang: "he", p_id: row.id });
+  posterState.library = null; await drawPosterLibrary();
+  toast(use ? "Saved. The apps show it as soon as they next ask for news." : "Saved in the library.");
+}
+
+const posterUrl = (path) => `${cfg.url}/storage/v1/object/public/${POSTER_BUCKET}/${path}`;
+async function drawPosterLibrary() {
+  const box = $("posterLibrary"); if (!box) return;
+  try { posterState.library ??= await rest.get("nachos_posters", "order=created_at.desc&limit=500"); }
+  catch (e) { box.replaceChildren(el("p", { class: "note" }, /nachos_posters|not found|404|PGRST205/i.test(e.message) ? "The poster library needs the latest 01_nachos_schema.sql. Run it first." : msg(e))); return; }
+  const list = posterState.library;
+  box.replaceChildren(list.length ? el("div", { class: "posterGrid" }, ...list.map((p) => el("figure", { class: p.in_use ? "used" : "" },
+    el("img", { src: posterUrl(p.path), alt: p.title, loading: "lazy" }), el("figcaption", {}, el("b", { dir: "auto" }, p.title), el("span", { class: "muted small" }, [p.design?.en, p.design?.year].filter(Boolean).join(" · ")),
+      el("div", { class: "row" }, el("button", { class: p.in_use ? "primary" : "", "aria-pressed": String(p.in_use), onclick: () => run(async () => { await rpc("nachos_admin_use_poster", { p_item: p.item_key, p_lang: p.lang, p_id: p.in_use ? null : p.id }); posterState.library = null; await drawPosterLibrary(); }, p.in_use ? "The apps go back to TMDB's poster." : "In use in every app.") }, p.in_use ? "In use" : "Use"),
+        p.design?.art ? el("button", { onclick: () => run(async () => { const [kind, , id] = p.item_key.split(":"); await openPosterTitle(kind, Number(id)); const { en: _e, year: _y, ...d } = p.design; posterState.design = d; drawPosterEditor(); $("posterEditor").scrollIntoView({ behavior: "smooth" }); }) }, "Edit a copy") : null,
+        el("button", { class: "danger", onclick: () => run(async () => {
+          if (!confirm(`Delete this poster of "${p.title}" for good?${p.in_use ? " The apps go back to TMDB's." : ""}`)) return;
+          await rest.remove("nachos_posters", `id=eq.${p.id}`);
+          await request("DELETE", `/storage/v1/object/${POSTER_BUCKET}/${p.path}`).catch(() => undefined);
+          posterState.library = null; await drawPosterLibrary();
+        }) }, "Delete")))))) : el("p", { class: "muted small" }, "Nothing here yet. Find a title above and save its poster."));
+}
+
+/** The chosen title: the original beside the new one, ideas to start from, and everything that can be changed. */
+function drawPosterEditor() {
+  const box = $("posterEditor"), t = posterState.title; if (!box || !t) return;
+  if (!t.arts.length) { box.replaceChildren(el("p", { class: "note" }, "TMDB has no artwork large enough for this title, so a good poster can't be made from it. The apps keep showing its usual poster.")); return; }
+  const d = posterState.design;
+  const big = el("canvas", { width: 600, height: 900, id: "posterCanvas", role: "img", "aria-label": "The new poster" }), state = el("p", { class: "muted small" }, "Drawing…");
+  let last = 0;
+  const redraw = async () => { const me = ++last; state.textContent = "Drawing…"; const c = el("canvas", { width: 600, height: 900 });
+    try { const r = await drawPoster(c, d); if (me !== last) return; big.getContext("2d").drawImage(c, 0, 0); big.dataset.ready = String(me); state.textContent = d.lettered ? "This artwork already has lettering on it: TMDB has none without. Zoom or darken it so the two don't meet." : `${POSTER_LOOKS[d.look].name}. Saved at ${POSTER_W} × ${POSTER_H}.`; }
+    catch (e) { if (me === last) state.textContent = msg(e); } };
+  const change = (o, whole) => { Object.assign(d, o); if (whole) drawPosterEditor(); else redraw(); };
+  const slider = (label, key, min, max, step, standard) => { const i = el("input", { type: "range", min, max, step }); i.value = d[key] ?? standard; i.oninput = () => change({ [key]: Number(i.value) }); return el("label", {}, label, i); };
+  const choice = (label, key, options, standard) => { const s = el("select", {}, ...options.map(([v, n]) => el("option", { value: v }, n))); s.value = d[key] ?? standard; s.onchange = () => change({ [key]: s.value || undefined }); return el("label", {}, label, s); };
+  const parts = d.sub === undefined ? splitTitle(d.title) : { main: d.title, sub: d.sub };
+  const title = el("textarea", { dir: "rtl", rows: 2, id: "posterTitle", placeholder: "השם בעברית" }); title.value = parts.main; title.oninput = () => change({ title: title.value, sub: sub.value });
+  const sub = el("input", { dir: "rtl", placeholder: "אפשר להשאיר ריק" }); sub.value = parts.sub; sub.oninput = () => change({ title: title.value, sub: sub.value });
+  const line = el("input", { dir: "auto", placeholder: "Optional" }); line.value = d.tagline || ""; line.oninput = () => change({ tagline: line.value });
+  const ideas = el("div", { class: "posterIdeas" });
+  const showIdeas = () => { ideas.replaceChildren(...posterIdeas(t, posterState.round).map((idea) => { const c = el("canvas", { width: 240, height: 360 }), b = el("button", { type: "button", title: POSTER_LOOKS[idea.look].name, onclick: () => { posterState.design = { ...idea, title: d.title || idea.title, sub: d.sub, tagline: d.tagline, original: d.original }; drawPosterEditor(); } }, c);
+    drawPoster(c, { ...idea, title: d.title || idea.title || t.en, sub: d.sub }).catch(() => b.remove()); return b; })); };
+  box.replaceChildren(el("div", { class: "card" },
+    el("div", { class: "row" }, el("h2", { dir: "auto" }, t.he || t.en), el("span", { class: "muted small" }, [t.he ? t.en : "", t.year, t.kind === "movie" ? "Movie" : "Show", t.genreNames].filter(Boolean).join(" · "))),
+    t.he ? null : el("p", { class: "note" }, "TMDB has no Hebrew name for this title. Write it below; nothing is translated by itself, so no wrong name gets onto a poster."),
+    t.hebrewPosters ? el("p", { class: "muted small" }, `TMDB already has ${count(t.hebrewPosters, "Hebrew poster")} for it, which the apps show by themselves. One made here comes before it.`) : null,
+    t.overview ? el("p", { class: "muted small", dir: "auto" }, t.overview.slice(0, 260) + (t.overview.length > 260 ? "…" : "")) : null,
+    el("div", { class: "posterWork" },
+      el("div", {}, el("p", { class: "small muted" }, "Now"), t.poster ? el("img", { class: "posterNow", src: posterOf(t.poster, "w342"), alt: "The original poster" }) : el("p", { class: "muted small" }, "None")),
+      el("div", {}, el("p", { class: "small muted" }, "New"), big, state),
+      el("div", {}, el("label", {}, "Hebrew title (Enter starts a new line)", title), el("label", {}, "Second title, smaller", sub), el("label", {}, "A line below it", line),
+        t.tagline && !d.tagline ? el("button", { type: "button", onclick: () => change({ tagline: t.tagline }, true) }, "Use TMDB's Hebrew tagline") : null,
+        el("label", { class: "row" }, (() => { const c = el("input", { type: "checkbox", checked: !!d.original, style: "width:auto" }); c.onchange = () => change({ original: c.checked ? t.en : undefined }); return c; })(), "The English name in small letters"),
+        el("div", { class: "grid2" }, choice("Lettering", "look", Object.entries(POSTER_LOOKS).map(([v, l]) => [v, l.name]), "modern"), choice("Colour of the title", "fill", [["", "The look's own"], ["white", "White"], ["gold", "Gold"], ["metal", "Silver"], ["accent", "From the picture"], ["bright", "Bright, from the picture"]], ""),
+          choice("Where", "side", [["auto", "The calmer end"], ["bottom", "Bottom"], ["middle", "Middle"], ["top", "Top"]], "auto"), slider("Size", "size", 50, 140, 5, 100), slider("Move it", "lift", -10, 60, 1, 0), slider("Shade behind it", "shade", 20, 100, 5, 85),
+          slider("Zoom the picture", "zoom", 1, 2, 0.02, 1), slider("Picture left or right", "x", 0, 100, 1, 50), slider("Picture up or down", "y", 0, 100, 1, 50)),
+        el("div", { class: "row", style: "margin-top:12px" }, el("button", { class: "primary", id: "posterUse", onclick: () => run(() => savePoster(true)) }, "Save and use in the apps"), el("button", { id: "posterSave", onclick: () => run(() => savePoster(false)) }, "Save to the library")))),
+    el("div", { class: "row", style: "margin-top:12px" }, el("h3", { style: "margin:0" }, "Other ideas"), el("span", { class: "spacer" }), el("button", { id: "posterMore", onclick: () => { posterState.round++; showIdeas(); } }, "More ideas")), ideas,
+    el("h3", {}, "Artwork"), el("div", { class: "posters" }, ...t.arts.map((a) => el("button", { type: "button", class: "poster" + (a.wide ? " wide" : "") + (a.path === d.art ? " chosen" : ""), title: a.wide ? "A wide picture: choose the part with the sliders" : a.lettered ? "Has lettering" : "Without lettering", onclick: () => change({ art: a.path, wide: a.wide, lettered: a.lettered, x: 50, y: 50, zoom: 1 }, true) }, el("img", { src: posterOf(a.path, a.wide ? "w300" : "w154"), alt: "", loading: "lazy" }))))));
+  redraw(); showIdeas();
+}
+
+async function renderPosters() {
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Hebrew posters"));
+  main.append(await tmdbKeyBox(render));
+  const q = el("input", { id: "posterSearch", dir: "auto", placeholder: "Movie or show name, in Hebrew or English", style: "flex:1" }), found = el("div", { id: "posterHits" });
+  const go = () => run(async () => {
+    const term = q.value.trim(); if (!term) return;
+    found.replaceChildren(el("p", { class: "muted small loading" }, "Searching…"));
+    const o = await tmdbGet("search/multi", { query: term, language: "he-IL", include_adult: "false" }), hits = o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8);
+    found.replaceChildren(...(hits.length ? hits.map((x) => el("div", { class: "item", onclick: () => run(async () => { found.replaceChildren(); await openPosterTitle(x.media_type === "movie" ? "movie" : "series", x.id); }) },
+      el("span", { class: "row", dir: "auto" }, x.poster_path ? el("img", { src: posterOf(x.poster_path, "w92"), alt: "", style: "height:54px; border-radius:6px" }) : null, `${x.title || x.name} (${(x.release_date || x.first_air_date || "").slice(0, 4)})`), el("span", { class: "badge" }, x.media_type === "tv" ? "Show" : "Movie")))
+      : [el("p", { class: "muted small" }, "Nothing found.")]));
+  });
+  q.onkeydown = (e) => { if (e.key === "Enter") go(); };
+  main.append(el("div", { class: "row" }, q, el("button", { class: "primary", onclick: go }, "Find")), found, el("div", { id: "posterEditor" }), el("h3", {}, "Poster library"), el("div", { id: "posterLibrary" }, el("p", { class: "muted small loading" }, "Loading…")),
+    el("p", { class: "muted small", style: "margin-top:18px" }, "Artwork: TMDB, under its terms, for your own apps. This product uses the TMDB API but is not endorsed or certified by TMDB. Fonts: Google Fonts, Open Font License. Making a poster costs nothing; each takes about 0.2 to 0.4 MB of your Supabase storage."));
+  if (posterState.title) drawPosterEditor();
+  posterState.library = null; drawPosterLibrary();
 }
 
 // ───────────── Subtitles ─────────────
@@ -1889,7 +2342,7 @@ async function renderSubtitles() {
   const found = el("div");
   const go = async () => {
     const term = q.value.trim(); if (!term) return;
-    found.replaceChildren(el("p", { class: "muted small" }, "Searching…"));
+    found.replaceChildren(el("p", { class: "muted small loading" }, "Searching…"));
     const o = await tmdbGet("search/multi", { query: term, include_adult: "false" }).catch((e) => { toast(msg(e), true); return { results: [] }; });
     const hits = o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8);
     found.replaceChildren(...(hits.length ? hits.map((x) => el("div", { class: "item", onclick: () => chooseTitle(x) },
