@@ -47,19 +47,32 @@
   .poster { position:relative; flex:0 0 auto; width:74px; height:111px; border-radius:8px; overflow:hidden; background:#2b2b31; }
   .poster img { width:100%; height:100%; object-fit:cover; display:block; } .poster .noimg { font-size:11px; padding:6px; color:var(--muted); }
   .poster .x { position:absolute; top:3px; right:3px; padding:0 6px; line-height:18px; border-radius:6px; background:rgba(0,0,0,.7); }
+  .homeBar { position:sticky; top:-20px; z-index:5; margin:-20px -20px 10px; padding:16px 20px 12px; background:var(--panel); border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; } .seg button { border:none; border-radius:0; background:transparent; } .seg button.on { background:var(--raised); font-weight:600; }
+  .poster.wide { width:172px; height:97px; } .poster.square { width:97px; height:97px; } .poster.bad { opacity:.35; outline:1px dashed var(--warn); outline-offset:-1px; }
+  .poster .cap { position:absolute; inset:auto 0 0 0; padding:14px 6px 4px; font-size:11px; line-height:1.2; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
+  .folderCard { margin:8px 0; background:var(--panel); } .folderCard.dragging { opacity:.4; } .folderCard.dropTarget { border-color:var(--blue); } .folderCard.hiddenRow { opacity:.55; }
+  .choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin-top:8px; } .choices button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:start; }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin-top:12px; max-height:60vh; overflow:auto; } .gallery button { padding:0; overflow:hidden; aspect-ratio:16/9; } .gallery img { width:100%; height:100%; object-fit:cover; display:block; }
+  dialog.wide { width:1080px; } .tv { background:#0b0b0d; border-radius:12px; margin-top:12px; padding:0 22px 22px; max-height:72vh; overflow:auto; }
+  .tvHero { height:250px; margin:0 -22px; background-size:cover; background-position:center 20%; display:flex; align-items:flex-end; padding:22px; font-size:26px; } .tvRow { margin-top:14px; } .tvRow .poster { width:92px; height:138px; } .tvRow .poster.wide { width:200px; height:112px; } .tvRow .poster.square { width:120px; height:120px; }
   .subPre { white-space:pre-wrap; max-height:360px; overflow:auto; background:#141416; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:13px; direction:auto; unicode-bidi:plaintext; }
   details.group { background:var(--raised); border:1px solid var(--line); border-radius:12px; padding:4px 14px; margin-top:10px; }
   details.group > summary { cursor:pointer; padding:10px 0; font-weight:600; list-style:none; } details.group > summary::-webkit-details-marker { display:none; }
   details.group > summary::before { content:"▸ "; color:var(--muted); } details.group[open] > summary::before { content:"▾ "; }
   details.group[open] { padding-bottom:14px; }
+  details.setting > summary { display:flex; align-items:center; gap:10px; } details.setting > summary .hint { flex:1; font-weight:400; }
+  .settingsPart { margin-top:26px; } .settingsPart h3 { margin:0; } .settingsPart p { margin:2px 0 0; }
+  @media (max-width:640px) { details.setting > summary { flex-wrap:wrap; } details.setting > summary .name { flex:1; } details.setting > summary .hint { order:3; flex-basis:100%; } }
   #main .loading { color:var(--muted); }
   /* Phones and narrow windows: list on top, details below, one column forms, scrollable tables. */
   @media (max-width: 860px) {
-    #app { grid-template-columns: 1fr; height: auto; padding: 10px; gap: 10px; }
+    #app { grid-template-columns: minmax(0, 1fr); height: auto; padding: 10px; gap: 10px; }
     #side, #main { overflow: visible; }
     #side #sideContent { max-height: 40vh; overflow: auto; }
     .grid2, .grid3 { grid-template-columns: 1fr; }
-    .panel { padding: 14px; }
+    .panel { padding: 14px; min-width: 0; }
+    .homeBar { top:0; margin:-14px -14px 10px; padding:14px 14px 10px; }
     #main table { display: block; overflow-x: auto; white-space: nowrap; }
     button { padding: 10px 14px; }
     #login { margin: 4vh 12px; }
@@ -86,7 +99,7 @@
 
 <main id="app">
   <aside class="panel" id="side">
-    <div class="row"><div class="brand"><div class="chip"></div><h2>Nachos</h2></div><span class="spacer"></span><span id="dashVersion" class="muted small" title="If this isn't the newest version, the browser is showing an old copy: reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac)."></span><button id="logoutBtn">Sign out</button></div>
+    <div class="row"><div class="brand"><div class="chip"></div><h2>Nachos</h2></div><span class="spacer"></span><button id="logoutBtn">Sign out</button></div>
     <div class="row" style="margin-top:12px">
       <button class="tab on" data-tab="people">People</button>
       <button class="tab" data-tab="sources">Sources</button>
@@ -96,6 +109,7 @@
       <button class="tab" data-tab="activity">Activity</button>
     </div>
     <div id="sideContent" style="margin-top:12px"></div>
+    <p style="margin:16px 0 0"><span id="dashVersion" class="muted small" title="If this isn't the newest version, the browser is showing an old copy: reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac)."></span></p>
   </aside>
   <section class="panel" id="main"></section>
 </main>
@@ -153,6 +167,8 @@ const MESSAGES = {
   not_found: "Not found.", not_ready: "Not ready yet; try again shortly.", provider_failed: "The subtitle site didn't answer. Try again later.",
   provider_not_configured: "That subtitle site has no key set (Edge Functions → subtitles → Secrets).",
   source_too_big: "The subtitle is too long to translate.", source_unusable: "No subtitle that belongs to this exact video file was found to translate from, so nothing was translated.",
+  source_unavailable: "The subtitle sites have subtitles for this title but wouldn't hand them over right now (usually the free daily downloads are used up). It works again by itself, at the latest tomorrow.",
+  provider_quota: "This site's downloads for today are used up.",
   translation_failed: "The AI translation didn't come out right. Try again later.",
   translation_quota: "Google's free daily allowance for AI translation is used up. It starts again at midnight Pacific time (about 10:00 in Israel). The part already translated is kept.",
   translation_incomplete: "The AI left too much of the subtitle untranslated, so it isn't shown to anyone. Try again later.",
@@ -169,6 +185,10 @@ const MESSAGES = {
   server_redirects: "The media server address redirects; use the final address.", server_unreachable: "The media server can't be reached from the internet.",
   unknown_action: "The deployed function is older than this dashboard. Redeploy it (Settings shows which).",
   settings_unreadable: "The database didn't return the settings: this account isn't an admin in this project, or the settings row is missing. Run 01_nachos_schema.sql again in the SQL Editor.",
+  addon_unknown: "the address of this add-on is missing", addon_unreachable: "The add-on didn't answer. Check the address, or try again later.", addon_refused: "The add-on refused the address (an old or changed link?). Copy its install link again.",
+  addon_list_missing: "the add-on no longer has this list", addon_list_empty: "the list is empty now", addon_not_json: "That address didn't answer like an add-on. Use the link that ends in manifest.json.", addon_answer_too_big: "The add-on's answer was too big.",
+  addon_titles_unknown: "TMDB knows none of the list's titles", not_an_addon: "That address isn't an add-on.", bad_addon_address: "Paste the add-on's whole address (https://…/manifest.json).",
+  addon_on_home_network: "That address is inside a home network, where your server can't reach it. Use the add-on's internet address.", later: "not read yet",
   tmdb_key_missing: "No TMDB key is saved yet. Paste it in the box here, or in Settings → Movie data.",
   tmdb_key_rejected: "TMDB refused this key. Copy the \"API Key\" (32 characters) from themoviedb.org → Settings → API.",
   tmdb_token_not_key: "That's TMDB's long \"API Read Access Token\". The apps need the shorter \"API Key\" (32 characters) on the same page (themoviedb.org → Settings → API).",
@@ -603,7 +623,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v26";
+const DASHBOARD_VERSION = "v27";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -615,9 +635,9 @@ async function loadSettings() {
 }
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
-// (nachos and telegram didn't change in v26.)
-const EXPECTED_FUNCTIONS = { nachos: "v24", subtitles: "v26", telegram: "v25" };
-function functionsBox() {
+// (telegram didn't change since v25.)
+const EXPECTED_FUNCTIONS = { nachos: "v27", subtitles: "v27", telegram: "v25" };
+function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
     const badge = el("span", { class: "badge" }, `${name}: checking…`);
@@ -632,74 +652,124 @@ function functionsBox() {
       badge.textContent = e.message === "unknown_action" ? `${name}: old version. Redeploy it from the latest backend zip.` : `${name}: not reachable (${msg(e)})`;
     }
   };
-  one("nachos"); one("subtitles"); one("telegram");
+  Promise.all([one("nachos"), one("subtitles"), one("telegram")]).then(() => done?.(box.querySelectorAll(".badge:not(.ok)").length));
   return box;
 }
 
+const openSettings = new Set();
+/** One subject in Settings: closed, it says what it is and whether it is set up. */
+function settingSection(title, hint, badge, ...content) {
+  const state = el("span", { class: "badge" });
+  const box = el("details", { class: "group setting" }, el("summary", {}, el("span", { class: "name" }, title), el("span", { class: "muted small hint" }, hint), state), ...content);
+  box.state = ([kind, text]) => { state.className = "badge " + kind; state.textContent = text; state.hidden = !text; };
+  box.state(badge || ["", ""]);
+  box.open = openSettings.has(title);
+  box.addEventListener("toggle", () => (box.open ? openSettings.add(title) : openSettings.delete(title)));
+  return box;
+}
+const SAVED_SOON = "Saved. The apps pick it up within minutes.";
+/** Keys are read by the apps, but needn't be on the screen for whoever stands behind it. */
+const keyInput = (value, placeholder) => el("input", { type: "password", value: value || "", placeholder, autocomplete: "off" });
+const saveRow = (save, text = SAVED_SOON, ...more) => el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "primary", onclick: () => run(save, text) }, "Save"), ...more);
+const setTo = (value) => (value ? ["ok", "Connected"] : ["", "Not set"]);
+
 async function renderSettings() {
-  const main = $("main"); main.replaceChildren(el("h1", {}, "Settings"), functionsBox());
-  let st = {};
-  try { st = await loadSettings(); } catch (e) { main.append(el("p", { class: "badge off" }, msg(e))); }
-  const tmdb = el("input", { value: st.tmdb_key || "", placeholder: "TMDB API key (v3)", autocomplete: "off" });
-  const tmdbState = el("span", { class: "muted small" }, st.tmdb_key ? `Saved key ending in …${String(st.tmdb_key).trim().slice(-4)}` : "No key saved");
-  const link = el("input", { value: st.link_page || "", placeholder: "https://<you>.github.io/nachos-android/link.html" });
-  const poster = el("input", { value: st.poster_pattern || "", placeholder: "https://…/{imdb_id}…  (empty = BetterPosters)" });
-  const mdb = el("input", { value: st.mdblist_key || "", placeholder: "MDBList API key (optional)", autocomplete: "off" });
-  main.append(
-    el("h3", {}, "Movie data (TMDB)"),
-    el("p", { class: "muted small" }, "Titles, descriptions, cast photos and posters in each person's app language, Home rows and collections. Free key: themoviedb.org → Settings → API. TMDB keys are made for apps; anyone with the app can read it."),
-    tmdb, tmdbState,
-    el("h3", {}, "Curated lists (MDBList)"),
-    el("p", { class: "muted small" }, "Optional. Fills the collections TMDB can't (award winners by category, Golden Globes, Cannes, BAFTA, Emmys, festivals, themes such as plot twists, the Marvel Cinematic Universe) from public MDBList lists. Key: mdblist.com → Preferences → API. Every app receives it, so anyone with the app can read it; the free key has a daily request limit shared by all TVs."),
-    mdb,
-    el("h3", {}, "QR sign-in page"),
-    el("p", { class: "muted small" }, "The page a phone opens when it scans the QR code on a TV (link.html from the app's GitHub repository, published with GitHub Pages). Empty = the app's built-in address."),
-    link,
-    el("h3", {}, "Poster style"),
-    el("p", { class: "muted small" }, "The address posters come from, with {imdb_id} (or {tmdb_id}) where the title goes. Empty = BetterPosters. For Hebrew posters with ratings and award badges, build an address with a PostersPlus instance's configurator (choose Hebrew) and paste it here."),
-    poster,
-    el("div", { class: "row", style: "margin-top:12px" }, el("button", { class: "primary", onclick: () => run(async () => {
-      const page = link.value.trim();
-      if (page && !page.startsWith("https://")) throw new Error("The QR page must start with https://");
-      const pattern = poster.value.trim();
+  const main = $("main");
+  let st = {}, failed = null;
+  try { st = await loadSettings(); } catch (e) { failed = el("p", { class: "badge off" }, msg(e)); }
+  const put = (values) => rest.update("nachos_settings", "id=eq.1", values);
+
+  // ── What people see ──
+  const own = el("input", { value: st.poster_pattern || "", dir: "ltr", placeholder: "https://…/{imdb_id}…" });
+  const ownBox = el("div", { style: "margin:8px 0 0 24px" }, own,
+    el("p", { class: "muted small" }, "{imdb_id} or {tmdb_id} stands for the title. {lang} becomes he or en, for a service that has posters in both languages. A title the address has no poster for keeps its ordinary one."));
+  const style = (value, title, text) => el("label", { class: "row", style: "align-items:flex-start; flex-wrap:nowrap; margin:6px 0" },
+    el("input", { type: "radio", name: "posterStyle", value, checked: (value === "own") === !!st.poster_pattern, style: "width:auto; margin-top:4px", onchange: () => { ownBox.hidden = value !== "own"; } }), el("span", {}, title, el("br"), el("span", { class: "muted small" }, text)));
+  ownBox.hidden = !st.poster_pattern;
+  const posterState = (pattern) => ["", pattern ? "Another service" : "BetterPosters"];
+  const posters = settingSection("Posters", "Where the poster of each title comes from", posterState(st.poster_pattern),
+    style("better", "BetterPosters", "In English: BetterPosters, with ratings. In Hebrew: the title's Hebrew poster from TMDB, and where none exists, the BetterPosters one (BetterPosters itself has no Hebrew posters)."),
+    style("own", "Another service", "Any service that gives a poster at an address of its own."), ownBox,
+    saveRow(async () => {
+      const pattern = main.querySelector("input[name=posterStyle]:checked").value === "own" ? own.value.trim() : "";
+      if (!ownBox.hidden && !pattern) throw new Error("Paste the service's address, or choose BetterPosters.");
       if (pattern && (!pattern.startsWith("https://") || !/\{(imdb_id|tmdb_id)\}/.test(pattern))) throw new Error("The poster address must start with https:// and contain {imdb_id} or {tmdb_id}.");
-      const mdbKey = mdb.value.trim();
-      if (mdbKey && !/^[A-Za-z0-9_-]{8,200}$/.test(mdbKey)) throw new Error("That doesn't look like an MDBList API key.");
-      const tmdbValue = tmdb.value.trim();
-      if (tmdbValue) await tmdbGet("configuration", {}, tmdbValue); // a wrong key is refused before it's saved
-      await rest.update("nachos_settings", "id=eq.1", { tmdb_key: tmdbValue, mdblist_key: mdbKey, link_page: page, poster_pattern: pattern });
-      tmdbState.textContent = tmdbValue ? `Saved key ending in …${tmdbValue.slice(-4)}` : "No key saved";
-    }, "Saved. Apps pick it up within minutes.") }, "Save")));
-  main.append(el("h3", {}, "Israeli TV (Kan, Reshet 13, Keshet 12)"),
-    el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (including Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It links to the broadcasters' own free services and hosts no video. Kan and Reshet work right away; Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
-    el("div", { class: "row" }, el("button", { class: "primary", onclick: () => addAddonToEveryone("Israel TV", ISRAEL_TV_ADDON) }, "Add to everyone"),
-      el("span", { class: "muted small" }, ISRAEL_TV_ADDON)));
-  main.append(el("h3", {}, "Hebrew AI subtitles"),
-    el("p", { class: "muted small" }, "When a title has no Hebrew subtitle, the apps translate an English one with Google Gemini (the GEMINI_API_KEY secret of the subtitles function). This button only checks that the key works, with a few lines. To try a real translation, from the search to the finished subtitle, open the Subtitles tab, choose a title and press \"Check subtitles\"."),
+      await put({ poster_pattern: pattern }); posters.state(posterState(pattern));
+    }));
+  const pictures = settingSection("Profile pictures", "The pictures people choose from", ["", st.avatars?.length ? `${st.avatars.length} of your own` : "The app's own"], avatarsBox(st));
+
+  // ── Movies, shows and lists ──
+  const tmdb = keyInput(st.tmdb_key, "TMDB API key (v3)");
+  const keyText = (k) => (k ? `Saved key ending in …${String(k).trim().slice(-4)}` : "No key saved");
+  const tmdbState = el("span", { class: "muted small" }, keyText(st.tmdb_key));
+  const movieData = settingSection("Movie data (TMDB)", "Titles, posters, cast, Home rows and collections", st.tmdb_key ? ["ok", "Connected"] : ["off", "Needed"],
+    el("p", { class: "muted small" }, "Everything about a title, in each person's app language. Free key: themoviedb.org → Settings → API (the short \"API Key\"). Every app receives it."),
+    tmdb, saveRow(async () => {
+      const key = tmdb.value.trim();
+      if (key) await tmdbGet("configuration", {}, key); // a wrong key is refused before it's saved
+      await put({ tmdb_key: key }); settingsCache.tmdb_key = key;
+      tmdbState.textContent = keyText(key); movieData.state(key ? ["ok", "Connected"] : ["off", "Needed"]);
+    }, SAVED_SOON, tmdbState));
+  const mdb = keyInput(st.mdblist_key, "MDBList API key (optional)");
+  const lists = settingSection("Curated lists (MDBList)", "Award winners, festivals and themes in collections", setTo(st.mdblist_key),
+    el("p", { class: "muted small" }, "Optional: fills the collections TMDB can't. Key: mdblist.com → Preferences → API. Every app receives it, and the free key's daily limit is shared by all devices."),
+    mdb, saveRow(async () => {
+      const key = mdb.value.trim();
+      if (key && !/^[A-Za-z0-9_-]{8,200}$/.test(key)) throw new Error("That doesn't look like an MDBList API key.");
+      await put({ mdblist_key: key }); lists.state(setTo(key));
+    }));
+  const hasSource = (name) => sources.some((x) => x.kind === "stremio_addon" && x.name === name);
+  const israel = settingSection("Israeli TV (Kan, Reshet 13, Keshet 12)", "Shows from the broadcasters' own free services", hasSource("Israel TV") ? ["ok", "Added"] : ["", "Not added"],
+    el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (with Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It hosts no video. Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
+    el("div", { class: "row" }, el("button", { class: "primary", onclick: () => addAddonToEveryone("Israel TV", ISRAEL_TV_ADDON) }, "Add to everyone")));
+  const streamgram = settingSection("Telegram (StreamGram)", "Movies and shows from your Telegram, through your Mac", hasSource(STREAMGRAM_NAME) ? ["ok", "Connected"] : ["", "Not connected"], streamgramBox());
+
+  // ── Subtitles ──
+  const subszone = settingSection("SubsZone (Hebrew subtitles)", "One more place Hebrew subtitles come from", null, subszoneBox((st) => subszone.state(st ? ["ok", "Connected"] : ["", "Not connected"])));
+  const ai = settingSection("Hebrew AI subtitles", "Translation when no Hebrew subtitle fits", null,
+    el("p", { class: "muted small" }, "Uses Google Gemini, with the key saved as the GEMINI_API_KEY secret of the subtitles function. This checks only that the key works, with a few lines. To see what a title gets and to translate it, use the Subtitles tab."),
     el("div", { class: "row" }, el("button", { onclick: () => run(async () => {
-      const r = await request("POST", "/functions/v1/subtitles", { action: "admin_check_translation" });
-      toast(`The key works${r.model ? ` (${r.model})` : ""}${r.lines ? `, ${r.lines} of ${r.of} test lines` : ""}: "${r.sample}"`);
+      try {
+        const r = await request("POST", "/functions/v1/subtitles", { action: "admin_check_translation" });
+        ai.state(["ok", "The key works"]);
+        toast(`The key works${r.model ? ` (${r.model})` : ""}${r.lines ? `, ${r.lines} of ${r.of} test lines` : ""}: "${r.sample}"`);
+      } catch (e) { ai.state(["off", "The check failed"]); throw e; }
     }) }, "Test the key")));
   const tgId = el("input", { value: st.telegram_api_id || "", placeholder: "api_id (numbers)", autocomplete: "off", inputmode: "numeric" });
-  const tgHash = el("input", { value: st.telegram_api_hash || "", placeholder: "api_hash", autocomplete: "off" });
-  const tgChannels = el("textarea", { rows: 3, placeholder: "Public subtitle channels, e.g. @channel_one, t.me/channel_two" }, st.telegram_sub_channels || "");
-  main.append(el("h3", {}, "Telegram subtitles"),
-    el("p", { class: "muted small" }, "Subtitle files are searched for in these channels, and in the chats the Telegram account is in. Get the api_id and api_hash at my.telegram.org → API development tools (the same ones StreamGram uses). They are sent to every app, like the TMDB key: they identify the app to Telegram, they are not a login."),
-    el("label", {}, "Telegram api_id", tgId), el("label", {}, "Telegram api_hash", tgHash),
-    el("label", {}, "Subtitle channels", tgChannels),
-    el("div", { class: "row" }, el("button", { class: "primary", onclick: () => run(async () => {
+  const tgHash = keyInput(st.telegram_api_hash, "api_hash");
+  const tgChannels = el("textarea", { rows: 3, dir: "ltr", placeholder: "Public subtitle channels, e.g. @channel_one, t.me/channel_two" }, st.telegram_sub_channels || "");
+  const telegram = settingSection("Telegram subtitles", "Subtitle files in your channels and chats", st.telegram_api_id ? ["ok", "Set up"] : ["", "Not set"],
+    el("p", { class: "muted small" }, "Subtitle files are looked for in these channels and in the chats of the Telegram account. The api_id and api_hash are at my.telegram.org → API development tools (the ones StreamGram uses). Every app receives them; they name the app to Telegram and are not a login."),
+    el("label", {}, "Telegram api_id", tgId), el("label", {}, "Telegram api_hash", tgHash), el("label", {}, "Subtitle channels", tgChannels),
+    saveRow(async () => {
       const id = tgId.value.trim(), hash = tgHash.value.trim();
       if (id && !/^[0-9]{3,12}$/.test(id)) throw new Error("The api_id is a number.");
       if (hash && !/^[0-9a-fA-F]{32}$/.test(hash)) throw new Error("The api_hash is exactly 32 characters (0–9 and a–f), as shown on my.telegram.org.");
       if ((id && !hash) || (!id && hash)) throw new Error("Fill in both the api_id and the api_hash (or neither).");
-      await rest.update("nachos_settings", "id=eq.1", { telegram_api_id: id, telegram_api_hash: hash, telegram_sub_channels: tgChannels.value.trim().slice(0, 2000) });
-    }, "Saved. TVs pick it up within minutes.") }, "Save")),
-    telegramServerBox());
+      await put({ telegram_api_id: id, telegram_api_hash: hash, telegram_sub_channels: tgChannels.value.trim().slice(0, 2000) });
+      telegram.state(id ? ["ok", "Set up"] : ["", "Not set"]);
+    }), telegramServerBox());
 
-  main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
-  main.append(el("h3", {}, "Telegram (StreamGram)"), streamgramBox());
-  main.append(el("h3", {}, "SubsZone (Hebrew subtitles)"), subszoneBox());
-  groupSections(main);
+  // ── Technical: only after an update, or when something is wrong ──
+  const versions = settingSection("Versions", "What is deployed on the server", ["", "Checking…"], el("p", { class: "muted small" }, `This dashboard is ${DASHBOARD_VERSION}. An older server function is the usual cause of odd errors: deploy it again from the latest backend zip.`));
+  versions.append(functionsBox((old) => { versions.state(old ? ["warn", `${count(old, "function")} to update`] : ["ok", "Up to date"]); if (old) versions.open = true; }));
+  const link = el("input", { value: st.link_page || "", dir: "ltr", placeholder: "https://<you>.github.io/nachos-android/link.html" });
+  const linkState = (page) => ["", page ? "Your own page" : "Built in"];
+  const qr = settingSection("QR sign-in page", "What a phone opens when it scans a TV's code", linkState(st.link_page),
+    el("p", { class: "muted small" }, "Leave it empty for the app's built-in address. Fill it in only if link.html moved to another address."),
+    link, saveRow(async () => {
+      const page = link.value.trim();
+      if (page && !page.startsWith("https://")) throw new Error("The QR page must start with https://");
+      await put({ link_page: page }); qr.state(linkState(page));
+    }));
+  if (!st.tmdb_key && !failed) movieData.open = true;
+  const part = (title, text) => el("div", { class: "settingsPart" }, el("h3", {}, title), el("p", { class: "muted small" }, text));
+  main.replaceChildren(...[el("h1", {}, "Settings"), failed,
+    el("p", { class: "muted small" }, "Rows and collections are in Home screen, media servers and Live TV in Sources, and each person's own options in People."),
+    part("Look", "What everyone sees."), posters, pictures,
+    part("Movies and shows", "Where titles, lists and extra shows come from."), movieData, lists, israel, streamgram,
+    part("Subtitles", "Where Hebrew subtitles come from. What each title gets is in the Subtitles tab."), ai, subszone, telegram,
+    part("Technical", "Needed only after an update, or when something doesn't work."), versions, qr].filter(Boolean));
 }
 
 // ───────────── Collections and Home (v10) ─────────────
@@ -725,18 +795,25 @@ const TMDB_PRESETS = [
   ["trending/movie/week", "Trending movies (this week)"], ["trending/tv/week", "Trending shows (this week)"],
   ["movie/popular", "Popular movies"], ["tv/popular", "Popular shows"],
   ["movie/upcoming", "Coming soon (movies)"], ["tv/airing_today", "Airing today (shows)"],
+  // With a third part: a TMDB search of its own (the apps take its path and these fields as they are).
+  ["discover/movie", "Israeli movies", { with_original_language: "he", sort_by: "popularity.desc" }], ["discover/tv", "Israeli shows", { with_original_language: "he", sort_by: "popularity.desc" }],
+  ["discover/movie", "Family movies", { with_genres: "10751", sort_by: "popularity.desc" }], ["discover/tv", "Korean shows", { with_original_language: "ko", sort_by: "popularity.desc" }],
+  ["discover/tv", "Anime", { with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc" }], ["discover/movie", "Classics", { "primary_release_date.lte": "1979-12-31", "vote_count.gte": "1000", sort_by: "vote_average.desc" }],
 ];
 const MOVIE_GENRES = [[28, "Action"], [12, "Adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [14, "Fantasy"], [36, "History"], [27, "Horror"], [10402, "Music"], [9648, "Mystery"], [10749, "Romance"], [878, "Science fiction"], [53, "Thriller"], [10752, "War"], [37, "Western"]];
 const TV_GENRES = [[10759, "Action & adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [10762, "Kids"], [9648, "Mystery"], [10764, "Reality"], [10765, "Sci-fi & fantasy"], [10766, "Soap"], [10768, "War & politics"], [37, "Western"]];
 const NETWORKS = [[213, "Netflix"], [2739, "Disney+"], [49, "HBO"], [3186, "Max"], [2552, "Apple TV+"], [1024, "Prime Video"], [453, "Hulu"], [4330, "Paramount+"], [3353, "Peacock"], [174, "AMC"], [88, "FX"], [67, "Showtime"], [318, "Starz"], [4, "BBC One"]];
 
-let homeState = null; // { st, draft: {rows}, published, collections (the draft), publishedCollections }
+let homeState = null; // { st, draft: {rows}, published, collections (the draft), publishedCollections, addons (whose lists the server reads) }
 
 const newKey = () => "r" + Math.random().toString(36).slice(2, 9);
 function defaultLayout() {
   return { rows: HOME_BUILTINS.map(([id, title]) => ({ key: id, type: "builtin", id, title: "", hidden: false })) };
 }
 const layoutJson = (l) => JSON.stringify({ rows: (l?.rows || []).map(({ _open, ...r }) => r) });
+/** The same text for the same thing, in whatever order the database gives the fields back. */
+const canonical = (o) => JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const sameLayout = (a, b) => canonical(JSON.parse(layoutJson(a))) === canonical(JSON.parse(layoutJson(b)));
 
 async function tmdbKey() {
   // Read fresh when the copy has no key (it may have been saved in another tab since).
@@ -780,12 +857,43 @@ async function renderHome() {
   let st;
   try { st = await loadSettings(); } catch (e) { main.replaceChildren(el("h1", {}, "Home screen"), el("p", { class: "badge off" }, msg(e))); return; }
   const published = st.home_layout && Array.isArray(st.home_layout.rows) ? st.home_layout : null;
-  const draft = JSON.parse(JSON.stringify(st.home_layout_draft?.rows ? st.home_layout_draft : published || defaultLayout()));
+  const draft = copyOf(st.home_layout_draft?.rows ? st.home_layout_draft : published || defaultLayout());
   // The collections being worked on, and the ones on the devices.
   const publishedCollections = Array.isArray(st.collections) ? st.collections : [];
-  homeState = { st, draft, published, publishedCollections, collections: JSON.parse(JSON.stringify(Array.isArray(st.collections_draft) ? st.collections_draft : publishedCollections)) };
+  const collections = copyOf(Array.isArray(st.collections_draft) ? st.collections_draft : publishedCollections);
+  takeNewerTitles(collections, publishedCollections);
+  homeState = { st, draft, published, publishedCollections, collections, addons: homeState?.addons || null };
   drawHome();
+  // Which add-ons the server can read lists from (an older function doesn't know the question).
+  loadListAddons().then(() => { if (tab === "home") drawHome(); }).catch(() => undefined);
+  refreshDueLists();
 }
+const copyOf = (x) => JSON.parse(JSON.stringify(x));
+
+/** Lists that are due are read again when this tab opens, not only when an app starts. */
+async function refreshDueLists() {
+  if (!homeState.publishedCollections.some((c) => (c.folders || []).some((f) => (f.sources || []).some((s) => s.from)))) return;
+  try {
+    const r = await request("POST", "/functions/v1/nachos", { action: "refresh_lists" });
+    if (!r?.changed) return;
+    const st = await loadSettings();
+    homeState.publishedCollections = st.collections; homeState.st = st; takeNewerTitles(homeState.collections, st.collections);
+    if (tab === "home") drawHome();
+  } catch { /* an older function, or no answer: the next time */ }
+}
+
+function homeChanges() {
+  const { st, draft, published } = homeState;
+  const collections = sameCollections(publishable(homeState.collections), homeState.publishedCollections) === false;
+  const rows = !sameLayout(draft, published || defaultLayout());
+  return { collections, rows, any: collections || rows, canDraft: "collections_draft" in st };
+}
+
+/** Draws again once the press that ended the typing is over; otherwise the button under it would vanish and the press be lost. */
+let pressing = false;
+document.addEventListener("pointerdown", () => { pressing = true; }, true);
+for (const e of ["pointerup", "pointercancel"]) document.addEventListener(e, () => { pressing = false; }, true);
+function drawHomeSoon() { if (pressing) document.addEventListener("pointerup", () => setTimeout(drawHome, 0), { once: true }); else drawHome(); }
 
 function drawHome() {
   const { st, draft, published } = homeState;
@@ -793,112 +901,205 @@ function drawHome() {
   const at = document.scrollingElement.scrollTop, inner = $("main").scrollTop;
   const main = $("main"); main.replaceChildren();
   requestAnimationFrame(() => { document.scrollingElement.scrollTop = at; main.scrollTop = inner; });
-  tmdbKeyBox(drawHome).then((box) => main.prepend(box));
-  const collectionsChanged = JSON.stringify(homeState.collections) !== JSON.stringify(homeState.publishedCollections);
-  const changed = collectionsChanged || (layoutJson(draft) !== layoutJson(published || null) && !(published == null && layoutJson(draft) === layoutJson(defaultLayout())));
-  // The draft of the collections is a new column: without it only "Publish" can work.
-  const canDraft = "collections_draft" in st;
+  const change = homeChanges();
+  const keyBox = el("div"); tmdbKeyBox(drawHome).then((box) => keyBox.replaceChildren(box));
+  const lang = el("div", { class: "seg", role: "group", "aria-label": "Language of the names" }, ...[["en", "English"], ["he", "עברית"]].map(([v, t]) =>
+    el("button", { class: homeLang === v ? "on" : "", "aria-pressed": String(homeLang === v), onclick: () => { homeLang = v; localStorage.setItem("nachosHomeLang", v); drawHome(); } }, t)));
   main.append(
-    el("div", { class: "row" }, el("h1", {}, "Home screen"), el("span", { class: "spacer" }),
-      published ? el("span", { class: "badge ok" }, `Published ${fmtDate(st.home_layout_published_at)}`) : el("span", { class: "badge" }, "Built-in Home"),
-      changed ? el("span", { class: "badge warn" }, "Draft not published") : null),
-    el("p", { class: "muted small" }, "Drag rows to reorder them. Continue Watching always comes first and stays personal, like For you and Because you watched. Collections stand between the rows; make and import them below. Titles that aren't on your server are left out on the TVs, so every row only shows what plays."),
-  );
+    el("div", { class: "homeBar" },
+      el("div", { class: "row" }, el("h1", {}, "Home screen"),
+        change.any ? el("span", { class: "badge warn", id: "homeStatus" }, "Changes not published") : published || homeState.publishedCollections.length ? el("span", { class: "badge ok", id: "homeStatus" }, `Published ${fmtDate(st.home_layout_published_at)}`) : el("span", { class: "badge", id: "homeStatus" }, "Built-in Home"),
+        el("span", { class: "spacer" }), lang,
+        el("button", { onclick: () => drawPreview() }, "Preview"),
+        el("button", { onclick: () => run(saveHomeDraft, "Draft saved (not on the devices yet).") }, "Save draft"),
+        el("button", { class: "primary", onclick: () => run(publishHome) }, "Publish to everyone"))),
+    keyBox,
+    el("p", { class: "muted small" }, "This is Home from top to bottom, with what is in each row now. Drag rows to reorder them. Continue Watching always comes first and stays personal. On a device, a row shows only the titles that are on the person's media servers."),
+    namesBox());
   const list = el("div", { id: "homeRows" });
   draft.rows.forEach((r, i) => list.append(homeRowCard(r, i)));
   if (!draft.rows.length) list.append(el("p", { class: "muted" }, "No rows. Add one below."));
-  const addType = el("select", {},
-    el("option", { value: "" }, "+ Add a row…"),
-    ...HOME_BUILTINS.map(([id, title]) => el("option", { value: "builtin:" + id }, `Built-in: ${title}`)),
-    ...[...ownCollections().map((c) => [c.id, c.title]), ...BUILTIN_COLLECTIONS.map(([id, t]) => [id, `${t} (built-in)`])].filter(([id]) => !isPlaced(id)).map(([id, t]) => el("option", { value: "collection:" + id }, `Collection: ${t}`)),
-    ...TMDB_PRESETS.map(([path, title]) => el("option", { value: "tmdb:" + path }, title)),
-    el("option", { value: "recent:movie" }, "Recently added movies (your server)"),
-    el("option", { value: "recent:tv" }, "Recently added shows (your server)"),
-    el("option", { value: "genre" }, "Genre…"), el("option", { value: "network" }, "TV network (Netflix, HBO…)…"),
-    el("option", { value: "custom" }, "Hand-picked titles…"));
-  addType.onchange = () => {
-    const v = addType.value; if (!v) return;
-    const [type, arg] = v.split(/:(.*)/s);
-    if (type === "collection") { addToHome(arg); drawHome(); return; }
-    const row = { key: newKey(), type, title: "", hidden: false, _open: true };
-    if (type === "builtin") { row.id = arg; row.key = arg + "_" + row.key; }
-    if (type === "tmdb") { row.path = arg; row.media = arg.includes("tv") ? "tv" : "movie"; row.title = TMDB_PRESETS.find((p) => p[0] === arg)?.[1] || ""; }
-    if (type === "recent") { row.media = arg; row.title = arg === "tv" ? "Recently added shows" : "Recently added movies"; }
-    if (type === "genre") { row.media = "movie"; row.genre = 28; row.title = "Action movies"; }
-    if (type === "network") { row.media = "tv"; row.network = 213; row.title = "Netflix shows"; }
-    if (type === "custom") { row.media = "mixed"; row.items = []; row.title = "Our picks"; }
-    draft.rows.push(row); drawHome();
-    main.querySelector("#homeRows").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-  const preview = el("div", { id: "homePreview" });
   main.append(list,
-    el("div", { class: "row", style: "margin-top:12px" }, addType),
-    el("div", { class: "row", style: "margin-top:14px" },
-      el("button", { onclick: () => run(async () => {
-        const save = { home_layout_draft: JSON.parse(layoutJson(draft)) };
-        if (canDraft) save.collections_draft = checkedCollections();
-        else if (collectionsChanged) throw new Error("Saving a draft of the collections needs the latest 01_nachos_schema.sql. Run it first (or publish).");
-        await rest.update("nachos_settings", "id=eq.1", save); Object.assign(st, JSON.parse(JSON.stringify(save)));
-      }, "Draft saved (not on the TVs yet).") }, "Save draft"),
-      el("button", { onclick: () => drawPreview(preview) }, "Preview"),
-      el("button", { class: "primary", onclick: () => run(async () => {
-        if (!draft.rows.some((r) => !r.hidden)) throw new Error("Keep at least one row visible.");
-        const layout = { version: new Date().toISOString(), ...JSON.parse(layoutJson(draft)) };
-        const at = new Date().toISOString();
-        // Rows and collections go out together, so no device ever sees one without the other.
-        const save = { home_layout: layout, home_layout_draft: JSON.parse(layoutJson(draft)), home_layout_published_at: at };
-        if (collectionsChanged) save.collections = checkedCollections();
-        if (canDraft) save.collections_draft = null;
-        await rest.update("nachos_settings", "id=eq.1", save);
-        Object.assign(st, save); homeState.published = layout; homeState.publishedCollections = JSON.parse(JSON.stringify(homeState.collections)); drawHome();
-      }, "Published. TVs switch to it within minutes.") }, "Publish to everyone"),
-      el("span", { class: "spacer" }),
-      el("button", { onclick: () => { homeState.draft = JSON.parse(JSON.stringify(published || defaultLayout())); homeState.collections = JSON.parse(JSON.stringify(homeState.publishedCollections)); drawHome(); } }, "Discard changes"),
+    el("div", { class: "row", style: "margin-top:12px" },
+      el("button", { class: "primary", id: "addRow", onclick: addRowDialog }, "+ Add a row"), el("span", { class: "spacer" }),
+      el("button", { onclick: () => { homeState.draft = copyOf(published || defaultLayout()); homeState.collections = copyOf(homeState.publishedCollections); drawHome(); } }, "Discard changes"),
       published ? el("button", { class: "danger", onclick: () => run(async () => {
         if (!confirm("Go back to the app's built-in Home on every TV?")) return;
         await rest.update("nachos_settings", "id=eq.1", { home_layout: null, home_layout_published_at: null });
         st.home_layout = null; homeState.published = null; drawHome();
       }, "Back to the built-in Home.") }, "Use the built-in Home") : null),
-    preview,
-    el("h3", {}, "Collections"), collectionsSection());
+    el("h3", {}, "Collections"), collectionsSection(),
+    el("h3", {}, "On the devices"), devicesBox());
 }
+
+async function saveHomeDraft() {
+  const { st, draft } = homeState, change = homeChanges();
+  const save = { home_layout_draft: JSON.parse(layoutJson(draft)) };
+  if (change.canDraft) save.collections_draft = checkedCollections();
+  else if (change.collections) throw new Error("Saving a draft of the collections needs the latest 01_nachos_schema.sql. Run it first (or publish).");
+  await rest.update("nachos_settings", "id=eq.1", save); Object.assign(st, copyOf(save));
+}
+
+/** Rows and collections go out together, so no device ever sees one without the other; then they are read back. */
+async function publishHome() {
+  const { st, draft } = homeState, change = homeChanges();
+  if (!draft.rows.some((r) => !r.hidden)) throw new Error("Keep at least one row visible.");
+  const all = checkedCollections(), out = publishable(all);
+  const empty = out.flatMap((c) => c.folders.filter((f) => cardProblem(f)).map((f) => `${nameOf(c, "en")} → ${nameOf(f, "en")}: ${cardProblem(f)}`));
+  if (empty.length && !confirm(`${count(empty.length, "card")} will not appear on any device:\n\n${empty.slice(0, 12).join("\n")}${empty.length > 12 ? "\n…" : ""}\n\nPublish anyway?`)) return;
+  const now = new Date().toISOString();
+  const layout = { version: now, ...JSON.parse(layoutJson(draft)) };
+  const save = { home_layout: layout, home_layout_draft: JSON.parse(layoutJson(draft)), home_layout_published_at: now };
+  if (change.collections) save.collections = out;
+  // Hidden cards live in the draft only: the devices never get them.
+  if (change.canDraft) save.collections_draft = all.some((c) => c.folders?.some((f) => f.hidden)) ? all : null;
+  await rest.update("nachos_settings", "id=eq.1", save);
+  const back = await loadSettings();
+  if (back.home_layout?.version !== now || !sameCollections(out, back.collections || [], true)) throw new Error("The database didn't keep everything that was published. Run the latest 01_nachos_schema.sql, then publish again.");
+  homeState.st = back; homeState.published = back.home_layout; homeState.publishedCollections = back.collections || []; homeState.watch = Date.now();
+  drawHome();
+  toast("Published. Every signed-in device takes it by itself; see “On the devices” below.");
+}
+
 /** The collections as they are stored; refused when one can't be shown or together they are too large. */
 function checkedCollections() {
-  const list = JSON.parse(JSON.stringify(homeState.collections));
-  for (const c of list) for (const f of c.folders || []) if (!f.title.trim()) throw new Error(`A card in "${c.title}" has no name.`);
+  const list = copyOf(homeState.collections);
+  for (const c of list) for (const f of c.folders || []) if (!nameOf(f, "en").trim()) throw new Error(`A card in "${nameOf(c, "en")}" has no name.`);
   if (new Blob([JSON.stringify(list)]).size > MAX_COLLECTIONS_BYTES) throw new Error("The collections are too large together (over 2.5 MB).");
   return list;
+}
+
+// Who has it: each device tells the version of the settings it holds whenever it asks for news.
+function devicesBox() {
+  const box = el("div", { id: "devicesBox" }, el("p", { class: "muted small" }, "Checking…"));
+  const look = async () => {
+    try {
+      const [devices, states] = await Promise.all([rest.get("nachos_devices", "revoked=eq.false&order=last_seen.desc"), rest.get("nachos_config_state")]);
+      if (devices.length && !("config_version" in devices[0])) { box.replaceChildren(el("p", { class: "note" }, "To see which devices have the newest version, run the latest 01_nachos_schema.sql.")); return; }
+      const version = new Map(states.map((s) => [s.account_id, s.version]));
+      const rows = devices.map((d) => ({ d, has: d.config_version != null && d.config_version >= (version.get(d.account_id) ?? 1) }));
+      const have = rows.filter((x) => x.has).length;
+      box.replaceChildren(
+        el("p", {}, devices.length ? el("span", { class: "badge " + (have === devices.length ? "ok" : "warn"), id: "devicesHave" }, `${have} of ${count(devices.length, "device")} up to date`) : "No device has signed in yet.",
+          devices.length && have < devices.length ? el("span", { class: "muted small" }, "  The others take it the next time the app is open, within minutes.") : null),
+        el("details", {}, el("summary", { class: "small" }, "Each device"), el("table", {}, el("tr", {}, el("th", {}, "Person"), el("th", {}, "Device"), el("th", {}, "Last seen"), el("th", {}, "")),
+          ...rows.map(({ d, has }) => el("tr", {}, el("td", {}, (() => { const p = people.find((x) => x.user_id === d.account_id); return p?.display_name || p?.username || "?"; })()), el("td", {}, d.model || "Device"), el("td", {}, fmtDate(d.last_seen)),
+            el("td", {}, el("span", { class: "badge " + (has ? "ok" : "warn") }, has ? "Has the newest" : d.config_version == null ? "Not known yet" : "Waiting")))))));
+      // Right after publishing: look again until everyone who is on has it.
+      if (homeState.watch && Date.now() - homeState.watch < 10 * 60_000 && have < devices.length && box.isConnected) setTimeout(look, 15_000);
+    } catch (e) { box.replaceChildren(el("p", { class: "muted small" }, msg(e))); }
+  };
+  look();
+  return box;
+}
+
+// ── Names in both languages ──
+// "titles": { en, he } is what the apps read, each in its own language; "title" is what they fall back
+// to (and what app versions from before v27 show).
+let homeLang = localStorage.getItem("nachosHomeLang") === "he" ? "he" : "en";
+const isHebrew = (t) => /[\u05d0-\u05ea]/.test(t || "");
+const nameOf = (o, lang = homeLang) => o?.titles?.[lang]?.trim() || o?.title || "";
+/** What is written for this very language ("" when only the other one is). */
+const nameIn = (o, lang, key = "title") => (o?.[key + "s"] ? o[key + "s"][lang] || "" : o?.[key] && isHebrew(o[key]) === (lang === "he") ? o[key] : "");
+function setName(o, value, lang = homeLang, key = "title", max = 120) {
+  const all = { en: nameIn(o, "en", key), he: nameIn(o, "he", key), [lang]: value.slice(0, max) };
+  for (const l of ["en", "he"]) if (!all[l].trim()) delete all[l];
+  if (Object.keys(all).length) o[key + "s"] = all; else delete o[key + "s"];
+  o[key] = all.en || all.he || "";
+}
+function nameField(o, placeholder, attrs = {}) {
+  const input = el("input", { value: nameIn(o, homeLang), dir: "auto", placeholder: o.title && !nameIn(o, homeLang) ? `${o.title}  (no ${homeLang === "he" ? "Hebrew" : "English"} name yet)` : placeholder, style: "flex:1; min-width:180px", ...attrs });
+  input.oninput = () => setName(o, input.value, homeLang, "title", attrs.maxlength || 120);
+  return input;
+}
+function describeField(o) {
+  const area = el("textarea", { dir: "auto", rows: 2, placeholder: nameIn(o, homeLang === "he" ? "en" : "he", "description") || "Shown at the top of its page (optional)" });
+  area.value = nameIn(o, homeLang, "description");
+  area.oninput = () => setName(o, area.value, homeLang, "description", 600);
+  return el("label", {}, `Description (${homeLang === "he" ? "Hebrew" : "English"})`, area);
+}
+/** Everything with a name of its own: rows, collections, cards and the lists inside them. */
+function namedThings() {
+  const out = homeState.draft.rows.filter((r) => r.title);
+  for (const c of homeState.collections) { out.push(c); for (const f of c.folders || []) { out.push(f); out.push(...(f.sources || []).filter((s) => s.title)); } }
+  return out;
+}
+const HE_WORDS = Object.fromEntries(("Action=אקשן|Action & adventure=אקשן והרפתקאות|Adventure=הרפתקאות|Animation=אנימציה|Animated=אנימציה|Anime=אנימה|Comedy=קומדיה|Comedies=קומדיות|Crime=פשע|Documentary=תיעודי|Documentaries=סרטים תיעודיים|Drama=דרמה|Family=משפחה|Fantasy=פנטזיה|History=היסטוריה|Horror=אימה|Music=מוזיקה|Musicals=מחזות זמר|Mystery=מסתורין|Romance=רומנטיקה|Romantic comedy=קומדיה רומנטית|Science fiction=מדע בדיוני|Sci-Fi=מדע בדיוני|Sci-fi & fantasy=מדע בדיוני ופנטזיה|Thriller=מותחן|Thrillers=מותחנים|War=מלחמה|War & politics=מלחמה ופוליטיקה|Western=מערבון|Westerns=מערבונים|Kids=ילדים|Reality=ריאליטי|Soap=אופרות סבון|Sports=ספורט|Superheroes=גיבורי על|Superhero=גיבורי על|" +
+  "Movies=סרטים|Shows=סדרות|TV Shows=סדרות|Series=סדרות|Popular=פופולרי|Popular movies=סרטים פופולריים|Popular shows=סדרות פופולריות|Trending=חם עכשיו|Trending movies=סרטים חמים|Trending shows=סדרות חמות|Trending movies (this week)=הסרטים החמים השבוע|Trending shows (this week)=הסדרות החמות השבוע|Top rated=המדורגים ביותר|Top rated movies=הסרטים המדורגים ביותר|Top rated shows=הסדרות המדורגות ביותר|Latest=חדש|Latest movies=סרטים חדשים|Latest shows=סדרות חדשות|New releases=יציאות חדשות|Top 10=טופ 10|Top 10 movies=טופ 10 סרטים|Top 10 shows=טופ 10 סדרות|Coming soon=בקרוב|Coming soon (movies)=סרטים בקרוב|Airing today (shows)=פרקים משודרים היום|Recently added=נוספו לאחרונה|Recently added movies=סרטים שנוספו לאחרונה|Recently added shows=סדרות שנוספו לאחרונה|Our picks=הבחירות שלנו|My picks=הבחירות שלי|Favorites=מועדפים|Favourites=מועדפים|Watchlist=רשימת צפייה|Hidden gems=פנינים נסתרות|Classics=קלאסיקות|Originals=הפקות מקור|" +
+  "Streaming=סטרימינג|Streaming services=שירותי סטרימינג|Services=שירותי סטרימינג|Networks=רשתות|Studios=אולפנים|Genres=ז׳אנרים|Themes=נושאים|Moods=מצבי רוח|Awards=פרסים|Decades=עשורים|By decade=לפי עשור|Collections=אוספים|Discover=לגלות|Directors=במאים|Actors=שחקנים|Holidays=חגים|Christmas=חג המולד|Halloween=האלווין|Academy Awards=פרסי האוסקר|Oscars=פרסי האוסקר|Golden Globes=גלובוס הזהב|Emmys=פרסי האמי|Cannes=פסטיבל קאן|Israeli movies=סרטים ישראליים|Israeli shows=סדרות ישראליות|Korean shows=סדרות קוריאניות|Family movies=סרטים לכל המשפחה|Heist=שוד|Time travel=מסע בזמן|Zombies=זומבים|Apocalypse=אפוקליפסה|Plot twists=טוויסטים בעלילה|True crime=פשע אמיתי|Outer space=החלל|Whodunit=מי עשה את זה|My Stremio library=הספרייה שלי מסטרמיו").split("|").map((x) => { const [a, b] = x.split("="); return [a.toLowerCase(), b]; }));
+/** A Hebrew name from the list above, or put together from it ("Horror movies", "1990s"); "" when unknown. */
+function hebrewFor(name) {
+  const n = String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (HE_WORDS[n]) return HE_WORDS[n];
+  const decade = n.match(/^(?:the )?((?:19|20)\d0)'?s$/); if (decade) return `שנות ה־${decade[1]}`;
+  const kind = n.match(/^(.+) (movies|shows|series)$/);
+  if (kind && HE_WORDS[kind[1]]) return `${kind[2] === "movies" ? "סרטי" : "סדרות"} ${HE_WORDS[kind[1]]}`;
+  return "";
+}
+function namesBox() {
+  const missing = namedThings().filter((o) => !nameIn(o, "he") && /[a-z]/i.test(o.title));
+  const known = missing.filter((o) => hebrewFor(o.title));
+  if (!missing.length) return null;
+  const names = [...new Set(missing.map((o) => o.title))];
+  return el("div", { class: "row small", id: "namesBox", style: "margin:6px 0" }, el("span", { class: "badge" }, `${count(names.length, "name")} without Hebrew`),
+    el("span", { class: "muted", title: names.join("\n") }, `People using the app in Hebrew see these in English: ${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""}`),
+    known.length ? el("button", { onclick: () => { known.forEach((o) => setName(o, hebrewFor(o.title), "he")); drawHome(); toast(`${count(known.length, "Hebrew name")} filled in. Names like Netflix can stay as they are.`); } }, "Fill in the common ones") : null);
+}
+
+// ── What is in a row now ──
+const rowTitles = new Map(); // a row's question → its answer, so nothing is asked twice
+function rowQuestion(r) {
+  if (r.type === "custom") return null;
+  if (r.type === "tmdb") return [r.path, r.params || {}];
+  if (r.type === "genre") return [r.media === "tv" ? "discover/tv" : "discover/movie", { with_genres: r.genre, sort_by: "popularity.desc" }];
+  if (r.type === "network") return ["discover/tv", { with_networks: r.network, sort_by: "popularity.desc" }];
+  const path = r.type === "builtin" && { top100_movies: "trending/movie/day", top100_series: "trending/tv/day", in_theaters: "movie/now_playing", on_the_air: "tv/on_the_air", top_movies: "movie/top_rated", top_series: "tv/top_rated", latest_digital: "movie/now_playing", hidden_gems: "movie/top_rated" }[r.id];
+  return path ? [path, {}] : null;
+}
+async function titlesOfRow(r) {
+  if (r.type === "custom") return (r.items || []).map((it) => ({ poster_path: it.poster, title: it.title }));
+  const q = rowQuestion(r); if (!q) return [];
+  const params = { ...q[1], language: homeLang === "he" ? "he-IL" : "en-US" }, key = q[0] + JSON.stringify(params);
+  if (!rowTitles.has(key)) rowTitles.set(key, tmdbGet(q[0], params).then((o) => o.results || []).catch((e) => { rowTitles.delete(key); throw e; }));
+  return rowTitles.get(key);
+}
+const posterOf = (p, size = "w154") => (!p ? "" : p.startsWith("/") ? `https://image.tmdb.org/t/p/${size}${p}` : webAddress(p));
+const posterTile = (x) => el("div", { class: "poster", title: x.title || x.name || "" }, posterOf(x.poster_path) ? el("img", { src: posterOf(x.poster_path), alt: "", loading: "lazy" }) : el("div", { class: "noimg" }, x.title || x.name || ""));
+function rowStrip(r, preview = false) {
+  if (r.type === "collection") {
+    const own = ownCollections().find((c) => c.id === r.id);
+    return own ? covers((own.folders || []).filter((f) => !f.hidden && !(preview && cardProblem(f))), 14) : el("p", { class: "muted small", style: "margin:6px 0 0" }, r.id.startsWith("builtin:") ? "The apps' own cards." : "This collection no longer exists.");
+  }
+  const strip = el("div", { class: "posters", dir: homeLang === "he" ? "rtl" : "ltr" }, el("span", { class: "muted small" }, "…"));
+  const say = (t) => strip.replaceChildren(el("span", { class: "muted small", dir: "ltr" }, t));
+  if (r.type === "recent") say("Filled from each person's media server.");
+  else if (r.type === "custom" && !r.items?.length) say("No titles yet. Press Edit to add some.");
+  else if (r.type !== "custom" && !rowQuestion(r)) say("Personal: different for each profile.");
+  else titlesOfRow(r).then((items) => (items.length ? strip.replaceChildren(...items.slice(0, 14).map(posterTile)) : say("Nothing in it now.")), (e) => say(msg(e)));
+  return strip;
 }
 
 function homeRowCard(r, i) {
   const { draft } = homeState;
   const builtin = r.type === "builtin" ? HOME_BUILTINS.find((b) => b[0] === r.id) : null;
-  const what = builtin ? builtin[2] : r.type === "tmdb" ? (TMDB_PRESETS.find((p) => p[0] === r.path)?.[1] || r.path)
+  const own = r.type === "collection" ? ownCollections().find((c) => c.id === r.id) : null;
+  const what = builtin ? builtin[2] : r.type === "tmdb" ? (r.what || TMDB_PRESETS.find((p) => p[0] === r.path && !p[2])?.[1] || r.path)
     : r.type === "genre" ? `${r.media === "tv" ? "Shows" : "Movies"}: ${(r.media === "tv" ? TV_GENRES : MOVIE_GENRES).find((g) => g[0] === r.genre)?.[1] || r.genre}`
     : r.type === "network" ? `Shows from ${NETWORKS.find((n) => n[0] === r.network)?.[1] || "network " + r.network}`
-    : r.type === "recent" ? `Newest ${r.media === "tv" ? "shows" : "movies"} on your server`
-    : r.type === "collection" ? (collectionName(r.id) ? `${collectionName(r.id)}${r.id.startsWith("builtin:") ? " (built into the apps)" : ` · ${ownCollections().find((c) => c.id === r.id).folders?.length || 0} cards`}` : "This collection no longer exists; the row shows nothing")
-    : r.type === "custom" ? `${(r.items || []).length} titles` : r.type;
+    : r.type === "recent" ? `Newest ${r.media === "tv" ? "shows" : "movies"} on the person's server`
+    : own ? count((own.folders || []).filter((f) => !f.hidden).length, "card")
+    : r.type === "collection" ? (collectionName(r.id) ? "Built into the apps" : "Shows nothing: the collection was deleted")
+    : r.type === "custom" ? count((r.items || []).length, "title") : r.type;
   const card = el("div", { class: "card homeRow" + (r.hidden ? " hiddenRow" : ""), draggable: "true" });
-  card.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", String(i)); card.classList.add("dragging"); });
-  card.addEventListener("dragend", () => card.classList.remove("dragging"));
-  card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("dropTarget"); });
-  card.addEventListener("dragleave", () => card.classList.remove("dropTarget"));
-  card.addEventListener("drop", (e) => {
-    e.preventDefault();
-    const from = Number(e.dataTransfer.getData("text/plain"));
-    if (Number.isInteger(from) && from !== i) { const [m] = draft.rows.splice(from, 1); draft.rows.splice(i, 0, m); drawHome(); }
-  });
+  dragToSort(card, "row", i, draft.rows, card);
   const move = (d) => { const j = i + d; if (j < 0 || j >= draft.rows.length) return; [draft.rows[i], draft.rows[j]] = [draft.rows[j], draft.rows[i]]; drawHome(); };
-  const title = el("input", { value: r.title || "", placeholder: builtin ? builtin[1] + " (app's name)" : r.type === "collection" ? collectionName(r.id) || "Collection" : "Row name", style: "flex:1; min-width:180px" });
-  title.oninput = () => { r.title = title.value.slice(0, 80); };
   card.append(el("div", { class: "row" },
     el("span", { class: "handle", title: "Drag to move" }, "⋮⋮"),
-    title,
+    nameField(r, builtin ? `${builtin[1]}  (the app's own name, in both languages)` : r.type === "collection" ? collectionName(r.id) || "Collection" : "Row name", { maxlength: 80 }),
     el("span", { class: "badge" }, HOME_TYPES[r.type] || r.type),
-    el("button", { title: "Up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", onclick: () => move(1) }, "↓"),
+    el("button", { title: "Up", "aria-label": "Move up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", "aria-label": "Move down", onclick: () => move(1) }, "↓"),
     el("button", { onclick: () => { r.hidden = !r.hidden; drawHome(); } }, r.hidden ? "Show" : "Hide"),
-    r.type === "collection" && ownCollections().some((c) => c.id === r.id) ? el("button", { onclick: () => { openCollections.add(r.id); drawHome(); requestAnimationFrame(() => $("col-" + r.id)?.scrollIntoView({ behavior: "smooth", block: "start" })); } }, "Edit") : null,
+    own ? el("button", { onclick: () => { openCollections.add(r.id); drawHome(); requestAnimationFrame(() => $("col-" + r.id)?.scrollIntoView({ behavior: "smooth", block: "start" })); } }, "Edit") : null,
     ["genre", "network", "custom"].includes(r.type) ? el("button", { onclick: () => { r._open = !r._open; drawHome(); } }, r._open ? "Done" : "Edit") : null,
     el("button", { class: "danger", onclick: () => {
       // The last placed collection stays as a hidden row: with none at all the apps would spread every collection again.
@@ -923,74 +1124,103 @@ function homeRowCard(r, i) {
     custom.onchange = () => { const n = Number(custom.value); if (n > 0) { r.network = n; drawHome(); } };
     card.append(el("div", { class: "grid2" }, el("label", {}, "Network", net), el("label", {}, "Network id", custom)));
   }
-  if (r._open && r.type === "custom") card.append(customEditor(r));
+  if (r._open && r.type === "custom") card.append(customEditor(r)); else if (!r.hidden) card.append(rowStrip(r));
   return card;
+}
+
+/** Dragging [node] by itself puts its item elsewhere in [list]. [kind] keeps rows, cards and posters apart. */
+function dragToSort(node, kind, i, list, mark) {
+  const type = "nachos/" + kind;
+  node.addEventListener("dragstart", (e) => { if (e.target !== node) return; e.stopPropagation(); e.dataTransfer.setData(type, String(i)); node.classList.add("dragging"); });
+  node.addEventListener("dragend", () => node.classList.remove("dragging"));
+  node.addEventListener("dragover", (e) => { if (!e.dataTransfer.types.includes(type)) return; e.preventDefault(); e.stopPropagation(); mark?.classList.add("dropTarget"); });
+  node.addEventListener("dragleave", () => mark?.classList.remove("dropTarget"));
+  node.addEventListener("drop", (e) => {
+    if (!e.dataTransfer.types.includes(type)) return;
+    e.preventDefault(); e.stopPropagation();
+    const from = Number(e.dataTransfer.getData(type));
+    if (Number.isInteger(from) && from !== i) { const [m] = list.splice(from, 1); list.splice(i, 0, m); drawHome(); }
+  });
+}
+
+/** Ready-made rows to choose from, by kind. */
+function addRowDialog() {
+  const f = $("dlgForm"), { draft } = homeState;
+  const close = () => { $("dlg").close(); $("dlg").classList.remove("wide"); };
+  const put = (row) => {
+    const { name, ...rest } = row;
+    const r = { key: newKey(), title: "", hidden: false, ...rest };
+    if (r.type === "builtin") r.key = r.id + "_" + r.key;
+    if (name) { setName(r, name, "en"); const he = hebrewFor(name); if (he) setName(r, he, "he"); }
+    draft.rows.push(r); close(); drawHome();
+    $("homeRows").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const group = (title, choices) => { const all = choices.filter(Boolean); return all.length ? [el("h3", {}, title), el("div", { class: "choices" }, ...all.map(([t, what, act]) => el("button", { type: "button", onclick: act }, el("b", {}, t), what ? el("span", { class: "muted small" }, what) : null)))] : []; };
+  const placed = (id) => draft.rows.some((r) => r.type === "builtin" && r.id === id);
+  f.replaceChildren(el("h2", {}, "Add a row to Home"),
+    ...group("Your own", [["Hand-picked titles", "Search and choose them yourself", () => put({ type: "custom", media: "mixed", items: [], name: "Our picks", _open: true })],
+      ...[...ownCollections().map((c) => [c.id, nameOf(c)]), ...BUILTIN_COLLECTIONS.map(([id, t]) => [id, `${t} (built-in)`])].filter(([id]) => !isPlaced(id)).map(([id, t]) => [t, "Collection", () => { addToHome(id); close(); drawHome(); }]),
+      ["Recently added movies", "From each person's media server", () => put({ type: "recent", media: "movie", name: "Recently added movies" })],
+      ["Recently added shows", "From each person's media server", () => put({ type: "recent", media: "tv", name: "Recently added shows" })]]),
+    ...group("The apps' own rows", HOME_BUILTINS.filter(([id]) => !placed(id)).map(([id, t, what]) => [t, what, () => put({ type: "builtin", id })])),
+    ...group("Lists that stay current by themselves", TMDB_PRESETS.map(([path, t, params]) => [t, "", () => put({ type: "tmdb", path, ...(params ? { params, what: t } : {}), media: path.includes("tv") ? "tv" : "movie", name: t })])),
+    ...group("By genre or network", [["Genre", "Movies or shows of one kind", () => put({ type: "genre", media: "movie", genre: 28, name: "Action movies", _open: true })],
+      ...NETWORKS.slice(0, 9).map(([id, n]) => [n, "Its shows", () => put({ type: "network", media: "tv", network: id, name: `${n} shows` })])]),
+    el("div", { class: "row", style: "margin-top:16px" }, el("span", { class: "spacer" }), el("button", { type: "button", onclick: close }, "Cancel")));
+  $("dlg").classList.add("wide"); $("dlg").showModal();
 }
 
 /** [changed]: called after each change (draws Home again unless something else is asked for). */
 function customEditor(r, changed = drawHome) {
   const box = el("div", { style: "margin-top:8px" });
   const results = el("div");
-  const q = el("input", { placeholder: "Search a movie or show to add" });
+  const q = el("input", { placeholder: "Search a movie or show to add", dir: "auto" });
   const search = async () => {
     const term = q.value.trim(); if (!term) return;
     results.replaceChildren(el("p", { class: "muted small" }, "Searching…"));
     const o = await tmdbGet("search/multi", { query: term, include_adult: "false" }).catch((e) => { toast(msg(e), true); return { results: [] }; });
-    results.replaceChildren(...o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8).map((x) =>
+    const hits = o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8);
+    results.replaceChildren(...(hits.length ? hits.map((x) =>
       el("div", { class: "item", onclick: () => { r.items = r.items || []; if (!r.items.some((it) => it.id === x.id && it.media === x.media_type)) r.items.push({ media: x.media_type, id: x.id, title: x.title || x.name, poster: x.poster_path || "", year: Number((x.release_date || x.first_air_date || "").slice(0, 4)) || null }); changed(); } },
-        el("span", {}, `${x.title || x.name} (${(x.release_date || x.first_air_date || "").slice(0, 4)}) · ${x.media_type === "tv" ? "show" : "movie"}`), el("span", { class: "badge" }, "Add"))));
+        el("span", { class: "row" }, x.poster_path ? el("img", { src: posterOf(x.poster_path, "w92"), alt: "", style: "height:42px; border-radius:5px" }) : null, `${x.title || x.name} (${(x.release_date || x.first_air_date || "").slice(0, 4)}) · ${x.media_type === "tv" ? "show" : "movie"}`), el("span", { class: "badge" }, "Add"))) : [el("p", { class: "muted small" }, "Nothing found.")]));
   };
   q.onkeydown = (e) => { if (e.key === "Enter") search(); };
   const picked = el("div", { class: "posters" });
   (r.items || []).forEach((it, k) => {
     const tile = el("div", { class: "poster", draggable: "true", title: it.title },
-      it.poster ? el("img", { src: it.poster.startsWith("/") ? `https://image.tmdb.org/t/p/w154${it.poster}` : it.poster, alt: "" }) : el("div", { class: "noimg" }, it.title),
-      el("button", { class: "x", onclick: () => { r.items.splice(k, 1); changed(); } }, "×"));
-    tile.addEventListener("dragstart", (e) => { e.stopPropagation(); e.dataTransfer.setData("text/item", String(k)); });
-    tile.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); });
+      it.poster ? el("img", { src: posterOf(it.poster), alt: "", draggable: "false" }) : el("div", { class: "noimg" }, it.title),
+      el("button", { class: "x", "aria-label": `Remove ${it.title}`, onclick: () => { r.items.splice(k, 1); changed(); } }, "×"));
+    tile.addEventListener("dragstart", (e) => { e.stopPropagation(); e.dataTransfer.setData("nachos/item", String(k)); });
+    tile.addEventListener("dragover", (e) => { if (!e.dataTransfer.types.includes("nachos/item")) return; e.preventDefault(); e.stopPropagation(); });
     tile.addEventListener("drop", (e) => {
+      if (!e.dataTransfer.types.includes("nachos/item")) return;
       e.preventDefault(); e.stopPropagation();
-      const from = Number(e.dataTransfer.getData("text/item"));
+      const from = Number(e.dataTransfer.getData("nachos/item"));
       if (Number.isInteger(from) && from !== k) { const [m] = r.items.splice(from, 1); r.items.splice(k, 0, m); changed(); }
     });
     picked.append(tile);
   });
   box.append(el("div", { class: "row" }, q, el("button", { onclick: search }, "Search")), results,
-    el("p", { class: "muted small" }, "Drag the posters to set their order."), picked);
+    r.items?.length ? el("p", { class: "muted small" }, "Drag the posters to set their order.") : null, picked);
   return box;
 }
 
-async function drawPreview(box) {
-  box.replaceChildren(el("h3", {}, "Preview (as the rows will look; on the TVs only titles on your server stay)"));
-  for (const r of homeState.draft.rows.filter((x) => !x.hidden)) {
-    if (r.type === "collection") {
-      const own = ownCollections().find((c) => c.id === r.id);
-      if (own || r.id.startsWith("builtin:")) box.append(el("div", { class: "card" }, el("b", {}, r.title || collectionName(r.id)), own ? covers(own.folders || [], 12) : el("p", { class: "muted small" }, "The apps' own cards.")));
-      continue;
-    }
-    const builtin = r.type === "builtin" ? HOME_BUILTINS.find((b) => b[0] === r.id) : null;
-    const strip = el("div", { class: "posters" }, el("span", { class: "muted small" }, "Loading…"));
-    box.append(el("div", { class: "card" }, el("b", {}, r.title || builtin?.[1] || "Row"), strip));
-    let items = [];
-    try {
-      if (r.type === "custom") items = (r.items || []).map((it) => ({ poster_path: it.poster, title: it.title }));
-      else if (r.type === "tmdb") items = (await tmdbGet(r.path)).results;
-      else if (r.type === "genre") items = (await tmdbGet(r.media === "tv" ? "discover/tv" : "discover/movie", { with_genres: r.genre, sort_by: "popularity.desc" })).results;
-      else if (r.type === "network") items = (await tmdbGet("discover/tv", { with_networks: r.network, sort_by: "popularity.desc" })).results;
-      else if (builtin && ["top100_movies", "top100_series"].includes(r.id)) items = (await tmdbGet(r.id === "top100_movies" ? "trending/movie/day" : "trending/tv/day")).results;
-      else if (builtin && !["for_you", "because_you_watched"].includes(r.id)) {
-        const path = { in_theaters: "movie/now_playing", on_the_air: "tv/on_the_air", top_movies: "movie/top_rated", top_series: "tv/top_rated", latest_digital: "movie/now_playing", hidden_gems: "movie/top_rated" }[r.id];
-        items = path ? (await tmdbGet(path)).results : [];
-      }
-    } catch (e) { strip.replaceChildren(el("span", { class: "muted small" }, msg(e))); continue; }
-    if (!items.length) {
-      strip.replaceChildren(el("span", { class: "muted small" }, r.type === "recent" ? "Filled from your server on each TV." : "Personal: different for each profile."));
-      continue;
-    }
-    strip.replaceChildren(...items.slice(0, 12).map((x) => el("div", { class: "poster", title: x.title || x.name || "" },
-      x.poster_path ? el("img", { src: `https://image.tmdb.org/t/p/w154${x.poster_path}`, alt: "" }) : el("div", { class: "noimg" }, x.title || x.name || ""))));
-  }
+/** Home as it will look on a TV, in either language and its own direction. */
+function drawPreview() {
+  const f = $("dlgForm"), he = homeLang === "he";
+  const screen = el("div", { class: "tv", id: "homePreview", dir: he ? "rtl" : "ltr" });
+  const own = (r) => ownCollections().find((c) => c.id === r.id);
+  const rows = placeCollections(homeState.draft.rows, usableCollections(), newKey).filter((x) => !x.hidden && (x.type !== "collection" || own(x) || x.id.startsWith("builtin:")));
+  const first = rows.find((r) => rowQuestion(r));
+  const hero = el("div", { class: "tvHero" });
+  if (first) titlesOfRow(first).then((items) => { const x = items.find((y) => y.backdrop_path); if (x) { hero.style.backgroundImage = `linear-gradient(to top, #0b0b0d 5%, transparent 70%), url(https://image.tmdb.org/t/p/w1280${x.backdrop_path})`; hero.append(el("b", {}, x.title || x.name)); } }, () => undefined);
+  screen.append(hero, ...rows.map((r) => el("div", { class: "tvRow" }, el("b", { dir: "auto" }, nameOf(r) || nameOf(own(r)) || (he ? HOME_BUILTINS_HE[r.id] : "") || HOME_BUILTINS.find((b) => b[0] === r.id)?.[1] || collectionName(r.id) || "Row"), rowStrip(r, true))));
+  f.replaceChildren(el("div", { class: "row" }, el("h2", {}, "Preview"), el("span", { class: "muted small" }, he ? "Hebrew. Switch the language above the rows to see it in English." : "English. Switch the language above the rows to see it in Hebrew."), el("span", { class: "spacer" }),
+    el("button", { type: "button", onclick: () => { $("dlg").close(); $("dlg").classList.remove("wide"); } }, "Close")), screen,
+    el("p", { class: "muted small" }, "Each device leaves out titles that aren't on the person's media servers."));
+  $("dlg").classList.add("wide"); $("dlg").showModal();
 }
+const HOME_BUILTINS_HE = { for_you: "במיוחד בשבילך", because_you_watched: "כי צפית ב…", top100_movies: "100 הסרטים המובילים היום", top100_series: "100 הסדרות המובילות היום", in_theaters: "עכשיו בקולנוע", on_the_air: "משודרות עכשיו", latest_digital: "חדשים בדיגיטל", top_movies: "הסרטים המדורגים ביותר", top_series: "הסדרות המדורגות ביותר", hidden_gems: "פנינים נסתרות" };
 
 // ───────────── Collections: edit, place, import (v26) ─────────────
 
@@ -1153,8 +1383,8 @@ function placeCollections(rows, collections, key) {
 // ── import:end ──
 
 const ownCollections = () => homeState.collections;
-const usableCollections = () => (ownCollections().length ? ownCollections().map((c) => [c.id, c.title]) : BUILTIN_COLLECTIONS);
-const collectionName = (id) => BUILTIN_COLLECTIONS.find((b) => b[0] === id)?.[1] || ownCollections().find((c) => c.id === id)?.title;
+const usableCollections = () => (ownCollections().length ? ownCollections().map((c) => [c.id, nameOf(c)]) : BUILTIN_COLLECTIONS);
+const collectionName = (id) => BUILTIN_COLLECTIONS.find((b) => b[0] === id)?.[1] || nameOf(ownCollections().find((c) => c.id === id));
 const isPlaced = (id) => homeState.draft.rows.some((r) => r.type === "collection" && r.id === id);
 /** From here on the collections stand where the rows say. The ones already on Home get their usual places first. */
 function placeAll() { homeState.draft.rows = placeCollections(homeState.draft.rows, usableCollections(), newKey); }
@@ -1162,8 +1392,114 @@ function addToHome(id) {
   placeAll();
   if (!isPlaced(id)) homeState.draft.rows.push({ key: newKey(), type: "collection", id, title: "", hidden: false });
 }
-const cover = (f) => webAddress(f.coverImageUrl) || (() => { const p = (f.sources || []).find((s) => s.provider === "nachos")?.items?.[0]?.poster; return p ? (p.startsWith("/") ? `https://image.tmdb.org/t/p/w154${p}` : webAddress(p)) : ""; })();
-const covers = (folders, n = 8) => el("div", { class: "posters" }, ...folders.slice(0, n).map((f) => el("div", { class: "poster", title: f.title }, cover(f) ? el("img", { src: cover(f), alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("div", { class: "noimg" }, f.coverEmoji || f.title))));
+const cover = (f) => webAddress(f.coverImageUrl) || posterOf((f.sources || []).find((s) => s.provider === "nachos")?.items?.[0]?.poster);
+const covers = (folders, n = 8) => el("div", { class: "posters", dir: homeLang === "he" ? "rtl" : "ltr" }, ...folders.slice(0, n).map((f) => { const p = cardProblem(f), name = nameOf(f);
+  return el("div", { class: `poster ${({ LANDSCAPE: "wide", SQUARE: "square" })[f.tileShape] || ""}${p ? " bad" : ""}`, title: p ? `${name}: ${p}` : name },
+    cover(f) ? el("img", { src: cover(f), alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
+    !cover(f) ? el("div", { class: "noimg" }, f.coverEmoji || name) : f.hideTitle ? null : el("span", { class: "cap", dir: "auto" }, name)); }));
+
+// ── Lists that come from an add-on ──
+// No app can open "list X of add-on Y" by itself: the card is dropped, and a collection of such cards
+// never appears. So the server reads those lists and the cards get the titles in them ("from" keeps
+// where they came from, and the server brings them up to date every day).
+const listsFn = (action, args = {}) => request("POST", "/functions/v1/nachos", { action, ...args });
+const isAddonList = (s) => !!s.addonId && (!s.provider || String(s.provider).toLowerCase() === "addon");
+const listOf = (o) => ({ addonId: o.addonId, type: o.type, catalogId: o.catalogId, ...(o.genre && String(o.genre).toLowerCase() !== "none" ? { genre: o.genre } : {}) });
+const listId = (o) => JSON.stringify(listOf(o));
+const listProblems = new Map(); // listId → why it can't be read
+async function loadListAddons(needs = []) {
+  const r = await listsFn("admin_lists", { needs });
+  homeState.addons = r.addons || [];
+  return homeState.addons;
+}
+const addonOf = (id) => (homeState.addons || []).find((a) => a.id === id);
+const listName = (o) => { const l = addonOf(o.addonId)?.lists?.find((x) => x.type === o.type && x.id === o.catalogId); return [l?.name || o.catalogId, o.genre && String(o.genre).toLowerCase() !== "none" ? o.genre : ""].filter(Boolean).join(" · "); };
+/** The add-ons these collections need whose address the server doesn't have. */
+const unknownAddons = (collections) => [...new Set(collections.flatMap((c) => (c.folders || []).flatMap((f) => (f.sources || []).filter(isAddonList).map((s) => s.addonId))))].filter((id) => !addonOf(id));
+
+/** The titles of a list as the sources of a card: movies and shows apart, like everywhere in the apps. */
+function sourcesFromList(list, items, name, old = {}) {
+  const { provider: _p, addonId: _a, type: _t, catalogId: _c, genre: _g, items: _i, from: _f, mediaType: _m, title: _n, ...rest } = old;
+  return [["movie", "MOVIE"], ["tv", "TV"]].map(([media, mediaType]) => ({ ...rest, provider: "nachos", title: name, mediaType, items: slimItems(items.filter((x) => x.media === media)), from: listOf(list) })).filter((s) => s.items.length);
+}
+/** The apps need only the numbers; names and posters stay for the first ones, for this page. */
+const slimItems = (items) => items.map(({ media: _, ...x }, i) => (i < 12 ? x : { id: x.id }));
+
+/** Reads every add-on list in these cards that can be read. Says how it went: { done, failed: [names] }. */
+async function fillFromAddons(collections, say = () => {}, fresh = false) {
+  const spots = [];
+  for (const c of collections) for (const f of c.folders || []) for (const s of f.sources || []) if (isAddonList(s) && addonOf(s.addonId)) spots.push([f, s]);
+  const lists = [...new Map(spots.map(([, s]) => [listId(s), listOf(s)])).values()], answers = new Map();
+  let waiting = lists, before = -1;
+  while (waiting.length && waiting.length !== before) {
+    before = waiting.length;
+    for (let i = 0; i < waiting.length; i += 12) {
+      say(`Reading the add-on's lists: ${answers.size} of ${lists.length}…`);
+      const part = waiting.slice(i, i + 12), r = await listsFn("admin_lists_fill", { lists: part, fresh });
+      part.forEach((l, k) => { if (r.lists[k].problem !== "later") answers.set(listId(l), r.lists[k]); });
+    }
+    waiting = lists.filter((l) => !answers.has(listId(l)));
+  }
+  const failed = new Set();
+  for (const [f, s] of spots) {
+    const id = listId(s), a = answers.get(id);
+    if (!a?.items.length) { listProblems.set(id, a?.problem || "later"); failed.add(listName(s)); continue; }
+    listProblems.delete(id);
+    f.sources.splice(f.sources.indexOf(s), 1, ...sourcesFromList(s, a.items, s.title || listName(s), s));
+  }
+  say("");
+  return { done: lists.length - failed.size, failed: [...failed] };
+}
+
+/** Why a card can't be shown on any device ("" when it can). */
+function cardProblem(f) {
+  const all = f.sources || f.catalogSources || [];
+  if (!all.length) return "it is empty";
+  if (all.some((s) => (s.provider === "nachos" ? s.items?.length : String(s.provider).toLowerCase() === "tmdb"))) return "";
+  const list = all.find(isAddonList);
+  if (list) return addonOf(list.addonId) ? `its list couldn't be read (${MESSAGES[listProblems.get(listId(list))] || "not read yet"})` : `the address of the add-on "${list.addonId}" is missing`;
+  if (all.some((s) => String(s.provider).toLowerCase() === "trakt")) return "Trakt lists work only on a TV that is signed in to Trakt";
+  return "it is empty";
+}
+
+/** What the devices get: without the hidden cards and this page's own notes. */
+const publishable = (list) => list.map((c) => ({ ...c, folders: (c.folders || []).filter((f) => !f.hidden).map(({ hidden: _, ...f }) => f) }));
+/** Equal, whatever the order the database keeps the fields in. Lists the server refreshes count by where they come from, unless [exact]. */
+function sameCollections(a, b, exact = false) {
+  const plain = (list) => JSON.stringify(list, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([key]) => exact || !(key === "items" && v.from)).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
+  return plain(a) === plain(b);
+}
+/** The draft's add-on lists take over what the server published since. */
+function takeNewerTitles(draft, published) {
+  const key = (s) => `${listId(s.from)}|${s.mediaType}`, now = new Map();
+  for (const c of published) for (const f of c.folders || []) for (const s of f.sources || []) if (s.from && s.items) now.set(key(s), s.items);
+  for (const c of draft) for (const f of c.folders || []) for (const s of f.sources || []) if (s.from && now.has(key(s)) && !s.without && !s.limit) s.items = copyOf(now.get(key(s)));
+}
+
+/** Asks for the address of each add-on that is still unknown; reads its lists as soon as it's there. */
+function addonAddressBox(collections, done) {
+  const missing = unknownAddons(collections);
+  if (!homeState.addons || !missing.length) return null;
+  return el("div", { class: "note", id: "addonAddress" }, el("b", {}, "These cards need their add-on's address"),
+    el("p", { style: "margin:6px 0" }, "An exported file only says “list X of add-on Y”, not where the add-on is, so no app can open these cards yet. Paste the address once (in Xperience: your install link; in Nuvio or Stremio: the add-on's manifest link). It is kept as a secret on your server; the devices only get the titles."),
+    ...missing.slice(0, 8).map((id) => addonAddressRow(id, collections, done)));
+}
+function addonAddressRow(id, collections, done) {
+  const url = el("input", { type: "password", autocomplete: "off", placeholder: `Address for ${id}  (https://…/manifest.json)`, style: "flex:1; min-width:220px" }), state = el("span", { class: "small" });
+  const go = el("button", { class: "primary", onclick: () => run(async () => {
+    go.disabled = true;
+    try {
+      state.textContent = "Reading the add-on…";
+      const a = await listsFn("admin_lists_add", { url: url.value.trim() });
+      await loadListAddons();
+      if (id && a.id !== id) throw new Error(`That is "${a.name}" (${a.id}), not ${id}. It was saved, but these cards need the other one.`);
+      const r = await fillFromAddons(collections, (t) => { state.textContent = t; });
+      done(a);
+      toast(r.failed.length ? `${a.name}: ${r.done} lists read. Not read: ${r.failed.slice(0, 5).join(", ")}${r.failed.length > 5 ? "…" : ""}` : `${a.name}: ${count(r.done, "list")} read.`, r.failed.length > 0);
+    } finally { go.disabled = false; state.textContent = ""; }
+  }) }, "Read its lists");
+  return el("div", { class: "row", style: "margin:6px 0" }, url, go, state);
+}
 
 function collectionsSection() {
   const box = el("div", { id: "collections" });
@@ -1173,8 +1509,9 @@ function collectionsSection() {
     el("p", { class: "muted small" }, own.length
       ? "Your collections, on every device. Each holds cards (a cover, a name and what opens behind it)."
       : "The apps show their own collections (built from TMDB). As soon as you make or import one, yours are used instead; the built-in ones can still be added to Home next to them."),
-    el("p", { class: "small", id: "placement" }, placedAny ? "Placed by you: only the collections in the rows above are on Home, exactly there." : "Not placed yet: every collection is on Home, spread between the rows automatically.",
-      placedAny ? null : el("button", { style: "margin-inline-start:10px", onclick: () => { placeAll(); drawHome(); } }, "Place them myself")));
+    addonAddressBox(own, drawHome),
+    own.length ? el("p", { class: "small", id: "placement" }, placedAny ? "Placed by you: only the collections in the rows above are on Home, exactly there." : "Not placed yet: every collection is on Home, spread between the rows automatically.",
+      placedAny ? null : el("button", { style: "margin-inline-start:10px", onclick: () => { placeAll(); drawHome(); } }, "Place them myself")) : null);
   for (const c of own) box.append(collectionCard(c));
   const importBox = el("div", { id: "importBox" });
   const file = el("input", { type: "file", id: "importFile", accept: ".json,.txt,application/json", style: "display:none" });
@@ -1185,7 +1522,8 @@ function collectionsSection() {
       if (placedAny) addToHome(c.id);
       own.push(c); openCollections.add(c.id); drawHome(); $("col-" + c.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
     } }, "+ New collection"),
-    file, el("button", { onclick: () => file.click() }, "Import a file (Nuvio or Stremio)…")), importBox);
+    file, el("button", { onclick: () => file.click() }, "Import a file (Nuvio or Stremio)…"),
+    el("button", { onclick: () => drawAddonLists(importBox) }, "From an add-on (Xperience…)…")), importBox);
   if (own.length) box.append(el("details", { style: "margin-top:12px" }, el("summary", { class: "small muted" }, "Go back to the apps' own collections"),
     el("p", { class: "small" }, "Takes all of yours out of the draft. Nothing changes on the devices until you publish."),
     el("button", { class: "danger", onclick: () => { if (!confirm("Remove all your collections from the draft?")) return; const ids = new Set(own.map((c) => c.id)); homeState.collections = []; homeState.draft.rows = homeState.draft.rows.filter((r) => r.type !== "collection" || !ids.has(r.id)); drawHome(); } }, "Remove all of mine")));
@@ -1195,13 +1533,12 @@ function collectionsSection() {
 function collectionCard(c) {
   const open = openCollections.has(c.id), own = ownCollections();
   const box = el("div", { class: "card", id: "col-" + c.id });
-  const needs = sourceNeeds(c.folders || []);
-  const title = el("input", { value: c.title, placeholder: "Collection name", style: "flex:1; min-width:180px" });
-  title.oninput = () => { c.title = title.value.slice(0, 120); };
-  title.onchange = () => { if (!c.title.trim()) c.title = "Collection"; drawHome(); };
+  const title = nameField(c, "Collection name");
+  title.onchange = () => { if (!c.title.trim()) c.title = "Collection"; drawHomeSoon(); };
   const placedAny = homeState.draft.rows.some((r) => r.type === "collection");
   const row = homeState.draft.rows.find((r) => r.type === "collection" && r.id === c.id);
   const onHome = !placedAny || (row && !row.hidden);
+  const bad = (c.folders || []).filter((f) => !f.hidden && cardProblem(f));
   box.append(el("div", { class: "row" }, title,
     el("span", { class: "badge " + (onHome ? "ok" : "") }, onHome ? "On Home" : "Not on Home"),
     el("button", { onclick: () => {
@@ -1210,23 +1547,25 @@ function collectionCard(c) {
       drawHome();
     } }, onHome ? "Take off Home" : "Put on Home"),
     el("button", { onclick: () => { open ? openCollections.delete(c.id) : openCollections.add(c.id); drawHome(); } }, open ? "Done" : "Edit"),
-    el("button", { class: "danger", onclick: () => { if (!confirm(`Delete "${c.title}"?`)) return; own.splice(own.indexOf(c), 1); homeState.draft.rows = homeState.draft.rows.filter((r) => r.type !== "collection" || r.id !== c.id); drawHome(); } }, "Delete")),
-    el("div", { class: "muted small", style: "margin:4px 0" }, count((c.folders || []).length, "card"), needs.addons.length ? ` · some rows come from add-ons: ${needs.addons.slice(0, 3).join(", ")}${needs.addons.length > 3 ? "…" : ""}` : ""));
-  if (!open) { box.append(covers(c.folders || [])); return box; }
+    el("button", { class: "danger", onclick: () => { if (!confirm(`Delete "${nameOf(c)}"?`)) return; own.splice(own.indexOf(c), 1); homeState.draft.rows = homeState.draft.rows.filter((r) => r.type !== "collection" || r.id !== c.id); drawHome(); } }, "Delete")),
+    el("div", { class: "muted small", style: "margin:4px 0" }, count((c.folders || []).length, "card"), (c.folders || []).some((f) => f.hidden) ? ` · ${c.folders.filter((f) => f.hidden).length} hidden` : ""),
+    bad.length && !unknownAddons([c]).length ? el("p", { class: "small", style: "color:#f0d79a; margin:4px 0" }, `${count(bad.length, "card")} won't appear on any device: ${bad.slice(0, 3).map((f) => `${nameOf(f)} (${cardProblem(f)})`).join("; ")}${bad.length > 3 ? "…" : ""}`) : null);
+  if (!open) { box.append(covers((c.folders || []).filter((f) => !f.hidden), 14)); return box; }
   const view = el("select", {}, el("option", { value: "FOLLOW_LAYOUT" }, "Rows, like Home"), el("option", { value: "TABBED_GRID" }, "A grid with tabs"));
   view.value = c.viewMode === "TABBED_GRID" ? "TABBED_GRID" : "FOLLOW_LAYOUT";
   view.onchange = () => { c.viewMode = view.value; };
-  box.append(el("div", { class: "grid2" }, el("label", {}, "Opening a card shows", view), pictureField("Background picture (optional)", c, "backdropImageUrl")));
+  box.append(describeField(c), el("div", { class: "grid2" }, el("label", {}, "Opening a card shows", view), pictureField("Background picture (optional)", c, "backdropImageUrl")));
   c.folders = c.folders || [];
-  c.folders.forEach((f, k) => box.append(folderCard(c, f, k)));
-  box.append(el("button", { style: "margin-top:8px", onclick: () => { const f = { id: newId(), title: "New card", tileShape: c.folders[0]?.tileShape || "POSTER", hideTitle: false, sources: [] }; c.folders.push(f); openCollections.add(f.id); drawHome(); } }, "+ Add a card"));
+  const grid = el("div", { class: "cards" });
+  c.folders.forEach((f, k) => grid.append(folderCard(c, f, k)));
+  box.append(grid, el("button", { style: "margin-top:8px", onclick: () => { const f = { id: newId(), title: "New card", tileShape: c.folders[0]?.tileShape || "POSTER", hideTitle: false, sources: [] }; c.folders.push(f); openCollections.add(f.id); drawHome(); } }, "+ Add a card"));
   return box;
 }
 
 /** An address, or a file from this computer (kept in your Supabase storage, like the profile pictures). */
-function pictureField(label, o, key) {
+function pictureField(label, o, key, gallery) {
   const input = el("input", { value: o[key] || "", placeholder: "https://…", style: "flex:1" });
-  input.onchange = () => { const v = input.value.trim(); if (v && !webAddress(v)) { toast("A picture's address should start with https://", true); input.value = o[key] || ""; return; } o[key] = v || null; drawHome(); };
+  input.onchange = () => { const v = input.value.trim(); if (v && !webAddress(v)) { toast("A picture's address should start with https://", true); input.value = o[key] || ""; return; } o[key] = v || null; drawHomeSoon(); };
   const file = el("input", { type: "file", accept: "image/webp,image/png,image/jpeg", style: "display:none" });
   file.onchange = () => run(async () => {
     const f = file.files[0]; if (!f) return;
@@ -1236,27 +1575,49 @@ function pictureField(label, o, key) {
     await uploadFile(AVATAR_BUCKET, path, f);
     o[key] = `${cfg.url}/storage/v1/object/public/${AVATAR_BUCKET}/${path}`; drawHome();
   }, "Picture uploaded.");
-  return el("label", {}, label, el("div", { class: "row" }, input, file, el("button", { type: "button", onclick: (e) => { e.preventDefault(); file.click(); } }, "Upload…")));
+  return el("label", {}, label, el("div", { class: "row" }, input, file, el("button", { type: "button", onclick: (e) => { e.preventDefault(); file.click(); } }, "Upload…"),
+    gallery ? el("button", { type: "button", onclick: (e) => { e.preventDefault(); gallery(); } }, "Gallery…") : null));
+}
+/** The covers the apps' own cards use, to choose from: cover, wide picture and logo together. */
+const COVER_BASE = "https://cdn.xperience-app.com/covers/";
+const COVERS = "streaming_services.netflix streaming_services.prime_video streaming_services.disney_plus streaming_services.hbo_max streaming_services.apple_tv_plus streaming_services.paramount_plus streaming_services.hulu streaming_services.peacock streaming_services.shudder streaming_services.crunchyroll streaming_services.mgm_plus streaming_services.discovery_plus studios.marvel studios.dc studios.a24 studios.pixar studios.disney_animated studios.ghibli studios.lucasfilm studios.warner_bros studios.blumhouse studios.universal studios.sony studios.paramount genres.action:7:7 genres.comedy:7:7 genres.drama:7:7 genres.sci_fi:7:7 genres.horror:7:7 genres.crime:7:7 genres.fantasy:7:7 genres.mystery:7:7 genres.romance:7:7 genres.thrillers:7:7 genres.documentaries:7:7 genres.animated:7:7 genres.bollywood:7:7 genres.westerns:7:7 genres.sports:7:7 genres.musicals:7:7 genres.k_drama:7:7 genres.anime:2:7 genres.spy:7:7 genres.war:7:7 genres.adventure:7:7 genres.family:7:7 genres.history:7:7 genres.romantic_comedy:7:7 themed_curated.mindfuck_movies:7:7 themed_curated.plot_twists:7:7 themed_curated.heist_movies:7:7 themed_curated.time_travel:7:7 themed_curated.superhero:7:7 themed_curated.zombies:7:7 moods_themes.apocalypse:7:7 themed_curated.serial_killer:7:7 moods_themes.whodunnit:7:7 themed_curated.time_loop:7:7 themed_curated.modern_horror:7:7 themed_curated.horror_classics:7:7 themed_curated.outer_space:7:7 themed_curated.true_crime:7:7 awards.academy:7:7 awards.golden_globes:7:7 awards.cannes:7:7 awards.bafta:7:7 awards.emmy:7:7 awards.venice:7:7 awards.berlin:7:7 awards.sundance:7:7 by_decade.2020s:7:7 by_decade.2010s:7:7 by_decade.2000s:7:7 by_decade.1990s:7:7 by_decade.1980s:7:7 by_decade.1970s:7:7 by_decade.1960s:7:7 by_decade.1950s_and_before:7:7".split(" ").map((x) => { const [k, cover = 9, back = 9] = x.split(":"); return { k, cover: `${COVER_BASE}default/${k}.webp?v=${cover}`, back: Number(back) ? `${COVER_BASE}default/${k}.backdrop.webp?v=${back}` : null }; });
+function coverGallery(f) {
+  const form = $("dlgForm"), q = el("input", { placeholder: "Filter: netflix, horror, 1990s…" }), grid = el("div", { class: "gallery" });
+  const close = () => { $("dlg").close(); $("dlg").classList.remove("wide"); };
+  const word = (k) => k.split(".")[1].replace(/_/g, " ");
+  const draw = () => { const t = q.value.trim().toLowerCase(); grid.replaceChildren(...COVERS.filter(({ k }) => !t || k.replace(/[._]/g, " ").includes(t)).map(({ k, cover: src, back }) => el("button", { type: "button", title: word(k), onclick: () => {
+    f.coverImageUrl = src; f.heroBackdropUrl = back; f.tileShape = "LANDSCAPE"; f.hideTitle = true;
+    if (/^new card$/i.test(f.title)) { const name = word(k).replace(/\b[a-z]/g, (x) => x.toUpperCase()); setName(f, name, "en"); if (hebrewFor(name)) setName(f, hebrewFor(name), "he"); }
+    close(); drawHome();
+  } }, el("img", { src, alt: word(k), loading: "lazy", referrerpolicy: "no-referrer" })))); };
+  q.oninput = draw; draw();
+  form.replaceChildren(el("h2", {}, "Choose a cover"), q, grid, el("div", { class: "row", style: "margin-top:12px" }, el("span", { class: "spacer" }), el("button", { type: "button", onclick: close }, "Cancel")));
+  $("dlg").classList.add("wide"); $("dlg").showModal();
 }
 
 function folderCard(c, f, k) {
   const open = openCollections.has(f.id);
   f.sources = f.sources || f.catalogSources || []; delete f.catalogSources;
   const move = (d) => { const j = k + d; if (j < 0 || j >= c.folders.length) return; [c.folders[k], c.folders[j]] = [c.folders[j], c.folders[k]]; drawHome(); };
-  const title = el("input", { value: f.title, placeholder: "Card name", style: "flex:1; min-width:140px" });
-  title.oninput = () => { f.title = title.value.slice(0, 120); };
-  const picked = f.sources.filter((s) => s.provider === "nachos").reduce((n, s) => n + s.items.length, 0), lists = f.sources.filter((s) => s.provider !== "nachos").length;
-  const box = el("div", { class: "card folderCard", style: "margin:8px 0 8px 12px" }, el("div", { class: "row" },
-    cover(f) ? el("img", { src: cover(f), alt: "", style: "height:44px; border-radius:6px", referrerpolicy: "no-referrer" }) : null, title,
+  const title = nameField(f, "Card name", { style: "flex:1; min-width:140px" });
+  title.onchange = drawHomeSoon;
+  const picked = f.sources.filter((s) => s.provider === "nachos" && !s.from).reduce((n, s) => n + s.items.length, 0), lists = f.sources.filter((s) => s.provider !== "nachos" || s.from).length, problem = cardProblem(f);
+  const box = el("div", { class: `card folderCard${f.hidden ? " hiddenRow" : ""}`, draggable: open ? "false" : "true" }, el("div", { class: "row" },
+    el("span", { class: "handle", title: "Drag to move" }, "⋮⋮"),
+    cover(f) ? el("img", { src: cover(f), alt: "", draggable: "false", style: "height:44px; border-radius:6px", referrerpolicy: "no-referrer" }) : null, title,
     el("span", { class: "muted small" }, [picked ? count(picked, "title") : "", lists ? count(lists, "list") : ""].filter(Boolean).join(", ") || "empty"),
-    el("button", { title: "Up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", onclick: () => move(1) }, "↓"),
+    problem && !f.hidden ? el("span", { class: "badge warn", title: problem }, "Not shown") : null,
+    el("button", { title: "Up", "aria-label": "Move up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", "aria-label": "Move down", onclick: () => move(1) }, "↓"),
+    el("button", { onclick: () => { if (f.hidden) delete f.hidden; else f.hidden = true; drawHome(); } }, f.hidden ? "Show" : "Hide"),
     el("button", { onclick: () => { open ? openCollections.delete(f.id) : openCollections.add(f.id); drawHome(); } }, open ? "Done" : "Edit"),
     el("button", { class: "danger", onclick: () => { c.folders.splice(k, 1); drawHome(); } }, "Delete")));
+  dragToSort(box, "card-" + c.id, k, c.folders, box);
   if (!open) return box;
   const shape = el("select", {}, el("option", { value: "POSTER" }, "Poster (tall)"), el("option", { value: "LANDSCAPE" }, "Wide"), el("option", { value: "SQUARE" }, "Square"));
-  shape.value = f.tileShape || "SQUARE"; shape.onchange = () => { f.tileShape = shape.value; };
-  const hide = el("input", { type: "checkbox", checked: !!f.hideTitle, style: "width:auto" }); hide.onchange = () => { f.hideTitle = hide.checked; };
-  box.append(el("div", { class: "grid2" }, pictureField("Cover", f, "coverImageUrl"), el("label", {}, "Card shape", shape)),
+  shape.value = f.tileShape || "SQUARE"; shape.onchange = () => { f.tileShape = shape.value; drawHome(); };
+  const hide = el("input", { type: "checkbox", checked: !!f.hideTitle, style: "width:auto" }); hide.onchange = () => { f.hideTitle = hide.checked; drawHome(); };
+  box.append(problem ? el("p", { class: "note" }, `This card won't appear on any device: ${problem}.`) : null, describeField(f),
+    el("div", { class: "grid2" }, pictureField("Cover", f, "coverImageUrl", () => coverGallery(f)), el("label", {}, "Card shape", shape)),
     el("div", { class: "grid2" }, pictureField("Wide picture behind the page (optional)", f, "heroBackdropUrl"), pictureField("Title logo (optional)", f, "titleLogoUrl")),
     el("label", { class: "row" }, hide, "The cover already has the name on it (don't write it under the card)"),
     titlesEditor(f), listsEditor(f));
@@ -1265,39 +1626,54 @@ function folderCard(c, f, k) {
 
 /** The hand-picked titles of a card. The apps keep movies and shows as two rows, each in this order. */
 function titlesEditor(f) {
-  const row = (media) => f.sources.find((s) => s.provider === "nachos" && (s.mediaType === "TV") === (media === "tv"));
+  const own = (s) => s.provider === "nachos" && !s.from;
+  const row = (media) => f.sources.find((s) => own(s) && (s.mediaType === "TV") === (media === "tv"));
   const all = ["movie", "tv"].flatMap((media) => (row(media)?.items || []).map((it) => ({ ...it, media })));
   // The Home row's own editor (search, posters, dragging) works on one list; it is put back as two rows.
   const r = { items: all };
   const save = () => {
-    const others = f.sources.filter((s) => s.provider !== "nachos");
-    const made = [["movie", "MOVIE", "Movies"], ["tv", "TV", "Shows"]].map(([media, mediaType, title]) => ({ ...(row(media) || { provider: "nachos", title, mediaType }), items: r.items.filter((it) => it.media === media).map(({ media: _, ...it }) => it) })).filter((s) => s.items.length);
+    const others = f.sources.filter((s) => !own(s));
+    const made = [["movie", "MOVIE", "Movies", "סרטים"], ["tv", "TV", "Shows", "סדרות"]].map(([media, mediaType, title, he]) => ({ ...(row(media) || { provider: "nachos", title, titles: { en: title, he }, mediaType }), items: r.items.filter((it) => it.media === media).map(({ media: _, ...it }) => it) })).filter((s) => s.items.length);
     f.sources = [...made, ...others];
     drawHome();
   };
-  return el("div", {}, el("h3", {}, "Titles"), customEditor(r, save));
+  return el("div", {}, el("h3", {}, "Titles you pick"), customEditor(r, save));
 }
 
 const sourceText = (s) => {
   const provider = String(s.provider || "addon").toLowerCase();
-  if (provider === "addon") return [`${s.catalogId}${s.genre ? " · " + s.genre : ""} (${s.type})`, `From the add-on ${s.addonId}. Empty unless that add-on is one of your sources.`];
+  if (s.from) return [listName(s.from), `${count(s.items.length, s.mediaType === "TV" ? "show" : "movie")} from ${addonOf(s.from.addonId)?.name || s.from.addonId}, brought up to date every day`];
+  if (provider === "addon") return [listName(s), `From ${addonOf(s.addonId)?.name || `the add-on ${s.addonId}`}: ${listProblems.has(listId(s)) ? MESSAGES[listProblems.get(listId(s))] || "not read" : addonOf(s.addonId) ? "not read yet" : "its address is missing"}`];
   if (provider === "trakt") return [s.title || `Trakt list ${s.traktListId}`, "Trakt list"];
   const kind = { LIST: "TMDB list", COLLECTION: "Film series", COMPANY: "Studio", NETWORK: "TV network", DISCOVER: "TMDB search", PERSON: "Actor", DIRECTOR: "Director" }[String(s.tmdbSourceType).toUpperCase()];
-  return [s.title || kind, `${kind} · ${String(s.mediaType).toUpperCase() === "TV" ? "shows" : "movies"}`];
+  return [nameOf(s) || kind, `${kind} · ${String(s.mediaType).toUpperCase() === "TV" ? "shows" : "movies"}`];
 };
 
 function listsEditor(f) {
   const box = el("div", {}, el("h3", {}, "Lists that fill themselves"));
   f.sources.forEach((s, i) => {
-    if (s.provider === "nachos") return;
+    if (s.provider === "nachos" && !s.from) return;
     const [name, what] = sourceText(s);
-    box.append(el("div", { class: "row small", style: "margin:4px 0" }, el("b", {}, name), el("span", { class: "muted" }, what), el("span", { class: "spacer" }),
-      el("button", { title: "Remove this list", onclick: () => { f.sources.splice(i, 1); drawHome(); } }, "×")));
+    const field = s.title !== undefined ? nameField(s, name, { style: "flex:0 1 240px" }) : el("b", {}, name);
+    box.append(el("div", { class: "row small", style: "margin:4px 0" }, field, el("span", { class: "muted" }, what), el("span", { class: "spacer" }),
+      isAddonList(s) && addonOf(s.addonId) ? el("button", { onclick: () => run(async () => { const r = await fillFromAddons([{ folders: [f] }], () => {}, true); drawHome(); if (r.failed.length) throw new Error(`Still not read: ${r.failed.join(", ")}`); }) }, "Try again") : null,
+      s.from ? el("button", { title: "Its titles become yours to add, remove and order; it no longer follows the add-on", onclick: () => run(async () => {
+        const r = await listsFn("admin_lists_fill", { lists: [s.from] }), items = r.lists[0].items.filter((x) => (x.media === "tv") === (s.mediaType === "TV") && !(s.without || []).includes(x.id)).map(({ media: _, ...x }) => x);
+        const { from: _f, without: _w, ...own } = s; f.sources[i] = { ...own, items: items.length ? items : s.items };
+        // Two hand-picked lists of one kind are one list.
+        const same = f.sources.filter((x) => x.provider === "nachos" && !x.from && x.mediaType === s.mediaType);
+        if (same.length > 1) { const ids = new Set(); same[0].items = same.flatMap((x) => x.items).filter((x) => !ids.has(x.id) && ids.add(x.id)); f.sources = f.sources.filter((x) => !same.slice(1).includes(x)); }
+        drawHome();
+      }) }, "Edit by hand") : null,
+      el("button", { title: "Remove this list", "aria-label": `Remove ${name}`, onclick: () => { f.sources.splice(i, 1); drawHome(); } }, "×")));
+    if (s.from) box.append(el("div", { class: "posters" }, ...s.items.slice(0, 12).map((it) => { const t = posterTile({ poster_path: it.poster, title: it.title });
+      t.append(el("button", { class: "x", title: "Leave this title out", "aria-label": `Leave out ${it.title}`, onclick: () => { s.without = [...(s.without || []), it.id]; s.items = s.items.filter((x) => x.id !== it.id); drawHome(); } }, "×")); return t; })));
   });
   const more = el("div");
-  const add = (s) => { f.sources.push({ provider: "tmdb", sortBy: "popularity.desc", filters: {}, ...s }); drawHome(); };
+  const add = (s) => { const x = { provider: "tmdb", sortBy: "popularity.desc", filters: {}, ...s }; const he = hebrewFor(x.title); if (he) x.titles = { en: x.title, he }; f.sources.push(x); drawHome(); };
   const pick = el("select", {}, el("option", { value: "" }, "+ Add a list…"), el("option", { value: "genre" }, "Genre"), el("option", { value: "network" }, "TV network"), el("option", { value: "company" }, "Studio"),
-    el("option", { value: "collection" }, "Film series (all parts)"), el("option", { value: "person" }, "Actor"), el("option", { value: "director" }, "Director"), el("option", { value: "list" }, "TMDB list by number"));
+    el("option", { value: "collection" }, "Film series (all parts)"), el("option", { value: "person" }, "Actor"), el("option", { value: "director" }, "Director"), el("option", { value: "list" }, "TMDB list by number"),
+    el("option", { value: "addon" }, "From an add-on (Xperience…)"));
   const searched = (path, use) => {
     const q = el("input", { placeholder: "Name to search on TMDB", style: "flex:1" }), hits = el("div");
     const go = () => run(async () => {
@@ -1329,9 +1705,52 @@ function listsEditor(f) {
         const o = await tmdbGet(`list/${id}`); add({ tmdbSourceType: "LIST", tmdbId: id, mediaType: "MOVIE", title: o.name || `List ${id}`, sortBy: "original" });
       }) }, "Add")));
     }
+    if (v === "addon") more.replaceChildren(addonListPicker("Add to this card", async (chosen, say) => {
+      const box = { folders: [{ sources: chosen.map((x) => ({ ...x })) }] };
+      const r = await fillFromAddons([box], say);
+      f.sources.push(...box.folders[0].sources.filter((s) => s.provider === "nachos")); drawHome();
+      if (r.failed.length) throw new Error(`Not read: ${r.failed.join(", ")}`);
+    }));
   };
   box.append(el("div", { class: "row", style: "margin-top:6px" }, pick), more);
   return box;
+}
+
+/** The lists of the add-ons the server knows, to tick; and a place to add another add-on. */
+function addonListPicker(label, use) {
+  const box = el("div", { class: "card addonLists" });
+  const draw = () => {
+    const addons = homeState.addons || [], ticked = new Map();
+    const q = el("input", { placeholder: "Filter the lists", style: "flex:1" }), list = el("div", { style: "max-height:320px; overflow:auto" }), state = el("span", { class: "small muted" });
+    const all = addons.flatMap((a) => a.lists.flatMap((l) => (l.needsGenre ? l.genres : [""]).map((genre) => ({ a, l, src: listOf({ addonId: a.id, type: l.type, catalogId: l.id, genre }), name: [l.name, genre].filter(Boolean).join(" · ") }))));
+    const show = () => { const t = q.value.trim().toLowerCase(); list.replaceChildren(...all.filter((x) => !t || `${x.name} ${x.a.name}`.toLowerCase().includes(t)).slice(0, 200).map((x) => { const id = listId(x.src);
+      const c = el("input", { type: "checkbox", checked: ticked.has(id), style: "width:auto", onchange: () => { c.checked ? ticked.set(id, x) : ticked.delete(id); } });
+      return el("label", { class: "row small", style: "margin:3px 0; color:var(--text)" }, c, x.name, el("span", { class: "muted" }, `${x.l.type} · ${x.a.name}`)); })); };
+    q.oninput = show; show();
+    const go = el("button", { class: "primary", onclick: () => run(async () => { if (!ticked.size) throw new Error("Choose at least one list."); go.disabled = true; try { await use([...ticked.values()].map((x) => x.src), (t) => { state.textContent = t; }, [...ticked.values()]); } finally { go.disabled = false; state.textContent = ""; } }) }, label);
+    box.replaceChildren(...(all.length ? [el("div", { class: "row" }, q), list, el("div", { class: "row", style: "margin-top:8px" }, go, state)] : [el("p", { class: "small" }, homeState.addons ? "No add-on yet. Paste the address of one (Xperience, AIOMetadata or any Stremio add-on with lists):" : "The server function is older than this dashboard: redeploy \"nachos\" (Settings shows which).")]),
+      el("details", { open: !all.length }, el("summary", { class: "small muted" }, "Add an add-on"), addonAddressRow("", [], draw)),
+      ...addons.map((a) => el("div", { class: "row small muted" }, `${a.name} · ${a.host} · ${count(a.lists.length, "list")}`, el("button", { onclick: () => run(async () => { if (!confirm(`Forget ${a.name}? Cards made from it keep the titles they have now.`)) return; await listsFn("admin_lists_remove", { id: a.id }); await loadListAddons(); draw(); }) }, "Forget"))));
+  };
+  draw();
+  if (!homeState.addons) loadListAddons().then(draw, () => draw());
+  return box;
+}
+/** A new collection where each chosen list is a card. */
+function drawAddonLists(box) {
+  box.replaceChildren(el("div", { class: "card", id: "addonCollection" }, el("div", { class: "row" }, el("h3", { style: "margin-top:0" }, "A collection from an add-on's lists"), el("span", { class: "spacer" }), el("button", { onclick: () => box.replaceChildren() }, "Cancel")),
+    el("p", { class: "muted small" }, "Each list you tick becomes a card, filled with that list's titles."),
+    addonListPicker("Make the collection", async (chosen, say, full) => {
+      const c = { id: newId(), title: full[0].a.name, viewMode: "FOLLOW_LAYOUT", showAllTab: false,
+        folders: full.map((x, i) => ({ id: newId(), title: x.name.slice(0, 120), tileShape: "POSTER", hideTitle: false, sources: [{ ...chosen[i] }] })) };
+      for (const f of c.folders) { const he = hebrewFor(f.title); if (he) setName(f, he, "he"); }
+      const r = await fillFromAddons([c], say);
+      c.folders = c.folders.filter((f) => !cardProblem(f));
+      if (!c.folders.length) throw new Error(`None of these lists could be read: ${r.failed.map((n) => n).join(", ")}`);
+      if (homeState.draft.rows.some((x) => x.type === "collection")) addToHome(c.id);
+      ownCollections().push(c); openCollections.add(c.id); drawHome();
+      toast(r.failed.length ? `Added to the draft without: ${r.failed.join(", ")}` : "Added to the draft. Publish to put it on the devices.", r.failed.length > 0);
+    })));
 }
 
 /** Everything in the file, before anything is added: what it is, what is missing, and which to take. */
@@ -1340,30 +1759,53 @@ function drawImport(box, r, name) {
   if (r.kind === "stremio") return drawStremioImport(box, r, name, close);
   const have = ownCollections();
   const choices = r.found.map(({ collection, notes, needs }) => {
-    const dup = duplicateOf(collection, have);
+    // Compared the way it will be kept: with its lists' origin, not their titles.
+    const dup = duplicateOf(collection, have.map(asExported));
     const take = el("input", { type: "checkbox", checked: dup === "", style: "width:auto" });
     const how = el("select", { style: "width:auto" }, ...(dup === "changed" ? [["replace", "Replace the one here"], ["add", "Keep both"]] : [["add", dup ? "Add it as another one" : "Add"]]).map(([v, t]) => el("option", { value: v }, t)));
     const say = { same: "Already here, exactly the same", changed: "Already here, but different", name: "Another collection here has this name" }[dup];
-    const warn = [...notes, needs.addons.length ? `needs these add-ons as sources, or those rows stay empty: ${needs.addons.join(", ")}` : "", needs.trakt ? "has Trakt lists (the TV apps need Trakt set up for them)" : ""].filter(Boolean);
+    const warn = [...notes, needs.addons.length ? `gets its titles from: ${needs.addons.join(", ")}` : "", needs.trakt ? "has Trakt lists (only TVs signed in to Trakt can show them)" : ""].filter(Boolean);
     return { collection, take, how, node: el("div", { class: "card importItem" }, el("div", { class: "row" }, el("label", { class: "row", style: "margin:0; flex:1; color:var(--text)" }, take, el("b", {}, collection.title), el("span", { class: "muted small" }, count(collection.folders.length, "card"))),
       say ? el("span", { class: "badge warn" }, say) : null, dup ? how : null),
-      warn.length ? el("ul", { class: "muted small", style: "margin:6px 0; padding-inline-start:18px" }, ...warn.map((w) => el("li", {}, w))) : null, covers(collection.folders)) };
+      warn.length ? el("ul", { class: "muted small", style: "margin:6px 0; padding-inline-start:18px" }, ...warn.map((w) => el("li", {}, w))) : null, covers(collection.folders.map((f) => ({ ...f, sources: [{ provider: "tmdb" }] })))) };
   });
-  const home = el("input", { type: "checkbox", checked: true, style: "width:auto" });
-  box.replaceChildren(el("div", { class: "card", id: "importPreview" }, el("h3", { style: "margin-top:0" }, `In ${name}: ${count(r.found.length, "collection")} (Nuvio)`),
-    r.skipped.length ? el("p", { class: "small" }, r.skipped.join(" ")) : null, ...choices.map((c) => c.node),
-    el("label", { class: "row" }, home, "Put them on Home"),
-    el("div", { class: "row" }, el("button", { class: "primary", onclick: () => run(async () => {
-      const chosen = choices.filter((c) => c.take.checked).map((c) => ({ collection: c.collection, how: c.how.value }));
-      if (!chosen.length) throw new Error("Choose at least one collection.");
+  const home = el("input", { type: "checkbox", checked: true, style: "width:auto" }), state = el("span", { class: "small muted" });
+  const go = el("button", { class: "primary", onclick: () => run(async () => {
+    const chosen = choices.filter((c) => c.take.checked).map((c) => ({ collection: c.collection, how: c.how.value }));
+    if (!chosen.length) throw new Error("Choose at least one collection.");
+    go.disabled = true;
+    try {
+      const taken = chosen.map((c) => c.collection), needs = [...new Set(taken.flatMap((c) => sourceNeeds(c.folders).addons))];
+      let failed = [], problem = "";
+      if (needs.length) {
+        state.textContent = "Looking for the add-ons…";
+        // The titles behind the cards, as far as the add-ons are known; for the others their address is asked next.
+        try { await loadListAddons(needs); failed = (await fillFromAddons(taken, (t) => { state.textContent = t; })).failed; } catch (e) { problem = msg(e); }
+      }
       const m = mergeCollections(have, chosen);
       if (new Blob([JSON.stringify(m.list)]).size > MAX_COLLECTIONS_BYTES) throw new Error("Together the collections are too large (over 2.5 MB). Choose fewer.");
       const wasPlaced = homeState.draft.rows.some((x) => x.type === "collection");
       if (!home.checked && !wasPlaced) placeAll(); // keep what is on Home now, without these
       homeState.collections = m.list;
       if (home.checked && wasPlaced) m.added.forEach((c) => addToHome(c.id));
-      drawHome(); toast(`${chosen.length} added to the draft. Publish to put them on the devices.`);
-    }) }, "Add the chosen ones"), el("button", { onclick: close }, "Cancel"))));
+      drawHome();
+      if (problem) toast(`Added to the draft, but the titles of its cards couldn't be read: ${problem}`, true);
+      else if (unknownAddons(taken).length) { toast(`Added to the draft. Its cards need the address of ${unknownAddons(taken).join(", ")}: paste it in the box.`, true); $("addonAddress")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      else toast(failed.length ? `Added to the draft. Not read: ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? "…" : ""}` : `${chosen.length} added to the draft. Publish to put them on the devices.`, failed.length > 0);
+    } finally { go.disabled = false; state.textContent = ""; }
+  }) }, "Add the chosen ones");
+  box.replaceChildren(el("div", { class: "card", id: "importPreview" }, el("h3", { style: "margin-top:0" }, `In ${name}: ${count(r.found.length, "collection")} (Nuvio)`),
+    r.skipped.length ? el("p", { class: "small" }, r.skipped.join(" ")) : null, ...choices.map((c) => c.node),
+    el("label", { class: "row" }, home, "Put them on Home"),
+    el("div", { class: "row" }, go, el("button", { onclick: close }, "Cancel"), state)));
+}
+/** A collection as its file had it: filled lists back to "list X of add-on Y". */
+function asExported(c) {
+  return { ...c, folders: (c.folders || []).map((f) => { const seen = new Set(); return { ...f, sources: (f.sources || []).map((s) => {
+    if (!s.from) return s;
+    const id = listId(s.from); if (seen.has(id)) return null; seen.add(id);
+    const { provider: _p, title: _t, titles: _h, mediaType: _m, items: _i, from, ...rest } = s; return { ...rest, ...from };
+  }).filter(Boolean) }; }) };
 }
 
 function drawStremioImport(box, r, name, close) {
@@ -1473,6 +1915,55 @@ async function chooseTitle(x) {
   } catch (e) { toast(msg(e), true); }
 }
 
+/** "ar os:411: provider_quota" in words. */
+function noteWords(note) {
+  const m = /^([a-z]{2,3}) ([^ ]+): (.*)$/.exec(note);
+  const why = m ? m[3] : note;
+  const said = { ...PREVIEW_PROBLEMS, ...MESSAGES, unproven: "nothing shows that it belongs to this file", mismatch: "belongs to another file (its times or length don't match)", timeout: "the site answered too slowly" }[why] || why;
+  const from = { os: "OpenSubtitles", subdl: "SubDL", wz: "Wizdom", kt: "Ktuvit", sz: "SubsZone", tg: "Telegram", lib: "Your subtitles" };
+  return m ? `${LANG_NAMES[m[1]] || m[1]}, ${from[m[2].split(":")[0]] || m[2]}: ${said}` : note.replace("video's own track", "The video's own subtitles");
+}
+
+/** Why the server chose this one (its "autoReason"). */
+const WHY_DEFAULT = { owner: "You made it the default for this title.", kept: "Someone watched this very file with it and kept it.",
+  timing: "Its lines come exactly when the video's own subtitles do.", release: "It was made for this very release.",
+  likely: "It is timed for this kind of copy, or like others that are known to fit.", ai: "No other Hebrew subtitle fits, so the AI's one is the default, on every device." };
+const USED_KIND = { embedded: "Inside the video", external: "Downloaded", ai: "AI translation", off: "No subtitles" };
+
+/** The title at a glance: the default and why, what devices really watched with, and the AI's subtitles. */
+function subsOverview(r, act) {
+  const known = (id) => r.results.find((x) => x.id === id);
+  const label = (x) => `${x.provider || "Subtitle"}${x.release ? ` · ${x.release}` : ""}`;
+  const chosen = r.autoSelect ? known(r.autoSelect) : null, u = r.usage || { devices: 0, subtitles: [], files: [] };
+  const badge = (kind, text) => el("span", { class: "badge " + kind }, text);
+  const now = el("div", { class: "card", id: "subsDefault" }, el("b", {}, "What the apps show now"),
+    chosen ? el("div", {}, el("div", { class: "row", style: "margin-top:8px" }, badge(chosen.ai ? "warn" : "ok", chosen.ai ? "AI translation" : LANG_NAMES[chosen.lang] || chosen.lang), el("span", { dir: "auto", style: "overflow-wrap:anywhere" }, label(chosen)), el("button", { onclick: () => previewSub(chosen.id) }, "Preview")),
+      el("p", { class: "muted small" }, WHY_DEFAULT[r.autoReason] || ""))
+      : el("p", { class: "small" }, r.needsTranslation ? "No Hebrew subtitle is known to fit, so the first device that plays it asks the AI for a translation, and every device gets that one from then on." : "Nothing is shown on its own."),
+    el("p", { class: "muted small", style: "margin-bottom:0" }, r.forFile ? ["Worked out for the file ", el("span", { dir: "ltr", style: "overflow-wrap:anywhere" }, r.forFile), ". A device with another file, or with Hebrew inside its video, may show another one."]
+      : "Nobody has played this one with the new apps yet, so its file isn't known. Fill in the video file's name below to see what that file gets."));
+  const used = el("div", { class: "card", id: "subsUsage" }, el("b", {}, "What devices really watched with"),
+    u.unreadable ? el("p", { class: "small" }, "The numbers can't be read. Run 01_nachos_schema.sql from this version.")
+    : !u.devices ? el("p", { class: "muted small", style: "margin-bottom:0" }, "No numbers yet. Devices report this after two minutes of watching, from this version of the apps on.")
+    : el("div", {}, el("p", { class: "muted small" }, `Reported by ${u.devices} ${u.devices === 1 ? "device" : "devices"} of ${u.people} ${u.people === 1 ? "account" : "accounts"} since ${new Date(u.since).toLocaleDateString()}. Each device counts once, with the last one it used.`),
+      el("table", {}, el("tr", {}, el("th", {}, "Subtitle"), el("th", {}, "Kind"), el("th", {}, "Language"), el("th", {}, "Devices"), el("th", {}, "")),
+        ...u.subtitles.map((x, i) => el("tr", {}, el("td", { style: "overflow-wrap:anywhere" }, x.kind === "off" ? "Subtitles off" : x.kind === "embedded" ? "The video's own" : label(x), " ", i === 0 && u.subtitles.length > 1 ? badge("ok", "Most used") : null, " ", x.id && x.id === r.autoSelect ? badge("ok", "Default") : null),
+          el("td", {}, USED_KIND[x.kind] || x.kind), el("td", {}, x.kind === "off" ? "" : LANG_NAMES[x.lang] || x.lang),
+          el("td", { style: "min-width:110px" }, el("div", {}, `${x.percent}% (${x.devices})`), el("progress", { max: 100, value: x.percent, style: "width:100%" })),
+          el("td", {}, x.id && !x.id.startsWith("lib:") && x.id !== r.autoSelect ? el("button", { onclick: () => act.makeDefault(x) }, "Make default") : null))))));
+  const ai = (r.translations || []).length ? el("div", { class: "card", id: "subsMade" }, el("b", {}, "AI subtitles made for this title"),
+    el("p", { class: "muted small" }, "Whichever device asked for it, an iPhone or a TV, there is one copy and every device gets it."),
+    el("table", {}, el("tr", {}, el("th", {}, "Made from"), el("th", {}, "Made for"), el("th", {}, "Shown"), el("th", {}, "")),
+      ...r.translations.map((x) => {
+        const use = el("select", { "aria-label": "When to show it" }, el("option", { value: "auto" }, "When no real one fits"), el("option", { value: "always" }, "Always, as the default"), el("option", { value: "never" }, "Never"));
+        use.value = x.use; use.onchange = () => act.aiUse(x.file, use.value);
+        return el("tr", {}, el("td", { style: "overflow-wrap:anywhere" }, x.release || "The video's own subtitles", el("div", { class: "muted small" }, x.at ? new Date(x.at).toLocaleString() : "")),
+          el("td", { class: "muted small", style: "overflow-wrap:anywhere" }, x.files.length ? x.files.slice(0, 3).join(", ") + (x.files.length > 3 ? ` and ${x.files.length - 3} more` : "") : "file name not known"),
+          el("td", {}, use), el("td", {}, el("button", { onclick: () => previewSub(x.file) }, "Preview")));
+      }))) : null;
+  return [now, used, ai].filter(Boolean);
+}
+
 function drawSubsTitle() {
   const t = subsTitle; const box = $("subsTitle"); if (!box) return;
   box.replaceChildren(el("h2", { style: "margin-top:18px" }, `${t.name}${t.year ? ` (${t.year})` : ""}`), el("div", { class: "muted small" }, t.imdb));
@@ -1486,7 +1977,8 @@ function drawSubsTitle() {
     episode.onchange = () => { t.episode = Number(episode.value); drawSubsTitle(); };
     box.append(el("div", { class: "grid2" }, el("label", {}, "Season", season), el("label", {}, "Episode", episode)));
   }
-  const filename = el("input", { placeholder: "e.g. Movie.2024.1080p.WEB-DL.x264-GROUP.mkv" });
+  const names = el("datalist", { id: "subsNames" });
+  const filename = el("input", { list: "subsNames", placeholder: "e.g. Movie.2024.1080p.WEB-DL.x264-GROUP.mkv" });
   const langs = el("select", {}, el("option", { value: "he,en,ar" }, "Hebrew, English, Arabic"), el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English"), el("option", { value: "ar" }, "Arabic"));
   const audio = el("select", {}, el("option", { value: "" }, "Not known"), ...AUDIO_LANGUAGES.map(([v, n]) => el("option", { value: v }, n)));
   const inside = el("select", {}, el("option", { value: "" }, "None, or not known"), el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English"), el("option", { value: "he,en" }, "Hebrew and English"));
@@ -1501,14 +1993,35 @@ function drawSubsTitle() {
         el("td", {}, LANG_NAMES[x.lang] || x.lang), el("td", { class: "muted small" }, x.origin),
         el("td", {}, el("div", { class: "row" },
           el("button", { onclick: () => previewSub(`lib:${x.id}`) }, "Preview"),
-          el("button", { onclick: () => run(async () => { await subsFn("admin_library_default", { ...where(), id: x.id, makeDefault: !x.is_default }); await loadLibrary(); }, x.is_default ? "No longer the default." : "Now the default on every TV.") }, x.is_default ? "Unset default" : "Make default"),
+          el("button", { onclick: () => run(async () => { await subsFn("admin_library_default", { ...where(), id: x.id, makeDefault: !x.is_default }); await loadLibrary(); await look(); }, x.is_default ? "No longer the default." : "Now the default on every TV.") }, x.is_default ? "Unset default" : "Make default"),
           el("button", { class: "danger", onclick: () => run(async () => { if (!confirm("Delete this subtitle?")) return; await subsFn("admin_library_delete", { id: x.id }); await loadLibrary(); }, "Deleted.") }, "Delete"))))))
       : el("p", { class: "muted small" }, "None yet. Upload one, or add one from the search below."));
   };
-  const providersBox = el("div"), aiBox = el("div", { id: "subsAi" });
+  const nowBox = el("div", { id: "subsNow" }), providersBox = el("div"), aiBox = el("div", { id: "subsAi" });
   const asked = () => ({ ...where(), filename: filename.value.trim() || undefined, title: t.name, year: t.year ? Number(t.year) : undefined, languages: langs.value.split(","),
     audioLanguage: audio.value || undefined, embedded: inside.value ? inside.value.split(",") : undefined });
+  const act = {
+    makeDefault: (x) => run(async () => {
+      if (x.kind === "ai") await subsFn("admin_ai_default", { ...where(), file: x.id, use: "always" });
+      else await subsFn("admin_library_add", { ...where(), from: x.id, lang: x.lang, label: `${x.provider} · ${x.release}`.slice(0, 300), makeDefault: true });
+      await loadLibrary(); await look();
+    }, "Now the default on every device."),
+    aiUse: (made, use) => run(async () => { await subsFn("admin_ai_default", { ...where(), file: made, use }); await loadLibrary(); await look(); },
+      use === "always" ? "Now the default on every device." : use === "never" ? "No device shows it on its own any more." : "Shown when no real Hebrew subtitle fits."),
+  };
+  // The latest question's answer is the one drawn.
+  let turn = 0, forFile = "";
+  const look = async (fresh = false) => {
+    const mine = ++turn;
+    const r = await subsFn("admin_search", { ...asked(), fresh });
+    if (mine !== turn || !alive()) return null;
+    forFile = r.forFile || "";
+    drawResults(r);
+    return r;
+  };
   const drawResults = (r) => {
+    nowBox.replaceChildren(...subsOverview(r, act));
+    names.replaceChildren(...(r.usage?.files || []).map((f) => el("option", { value: f.file }, `played on ${f.devices} ${f.devices === 1 ? "device" : "devices"}`)));
     providersBox.replaceChildren(providersTable(r));
     // What the server decided from the evidence: "autoSelect" is shown without asking; "fallback" only when nothing
     // that fits exists and it couldn't be translated either.
@@ -1529,10 +2042,7 @@ function drawSubsTitle() {
         el("td", {}, LANG_NAMES[x.lang] || x.lang), el("td", {}, x.provider),
         el("td", {}, el("div", { class: "row" },
           el("button", { onclick: () => previewSub(x.id) }, "Preview"),
-          x.id.startsWith("lib:") ? null : el("button", { onclick: () => run(async () => {
-            await subsFn("admin_library_add", { ...where(), from: x.id, lang: x.lang, label: `${x.provider} · ${x.release}`.slice(0, 300), makeDefault: true });
-            await loadLibrary();
-          }, "Added and made the default on every device.") }, "Use as default"))))))
+          x.id.startsWith("lib:") ? null : el("button", { onclick: () => act.makeDefault({ ...x, kind: x.ai ? "ai" : "external" }) }, "Use as default"))))))
       : el("p", { class: "muted small" }, "No provider has a subtitle in these languages."));
   };
   const alive = () => subsTitle === t && document.body.contains(aiBox);
@@ -1543,7 +2053,7 @@ function drawSubsTitle() {
     try {
       let r, best = -1, still = 0;
       while (true) {
-        r = await subsFn("admin_translate", { ...where(), type: t.media === "tv" ? "series" : "movie", source: source || undefined, force: force || undefined, audioLanguage: audio.value || undefined, title: t.name, year: t.year ? Number(t.year) : undefined, filename: filename.value.trim() || undefined, durationMs: t.runtimeMs || undefined });
+        r = await subsFn("admin_translate", { ...where(), type: t.media === "tv" ? "series" : "movie", source: source || undefined, force: force || undefined, audioLanguage: audio.value || undefined, title: t.name, year: t.year ? Number(t.year) : undefined, filename: filename.value.trim() || forFile || undefined, durationMs: t.runtimeMs || undefined });
         if (!alive()) return;
         if (r.status === "done") break;
         still = r.done > best ? 0 : still + 1; best = Math.max(best, r.done || 0);
@@ -1557,8 +2067,7 @@ function drawSubsTitle() {
       say(good ? "card" : "note", el("b", {}, good ? "AI translation is ready, and was read back the way a player gets it" : "The AI translation finished, but the file has a problem"),
         el("p", { class: "small" }, `${p.total} lines, ${p.hebrewLines}% in Hebrew, ${p.firstStart} → ${p.lastEnd}${p.coverage != null ? `, covers ${p.coverage}% of the running time` : ""}${p.problem ? ` (${PREVIEW_PROBLEMS[p.problem] || p.problem})` : ""}. It is in the list below.`),
         el("button", { onclick: () => previewSub(r.file) }, "Preview"));
-      const again = await subsFn("admin_search", { ...asked(), fresh: false });
-      if (alive()) drawResults(again);
+      await look();
     } catch (e) {
       if (alive()) say("note", el("b", {}, "AI translation failed"), el("p", { class: "small" }, msg(e)), el("button", { onclick: () => translateNow(source, force) }, "Try again"));
     }
@@ -1567,10 +2076,11 @@ function drawSubsTitle() {
   const search = async () => {
     aiBox.replaceChildren(); providersBox.replaceChildren();
     results.replaceChildren(el("p", { class: "muted small" }, "Searching every provider…"));
-    const r = await subsFn("admin_search", asked()).catch((e) => { toast(msg(e), true); return null; });
+    let failed = false;
+    const r = await look(true).catch((e) => { failed = true; toast(msg(e), true); return null; });
     if (!alive()) return;
-    if (!r) { results.replaceChildren(); return; }
-    drawResults(r);
+    if (failed) results.replaceChildren();
+    if (!r) return;
     if (!langs.value.includes("he")) return;
     if (r.results.some((x) => x.ai)) return;
     if (r.needsTranslation) return translateNow();
@@ -1582,7 +2092,7 @@ function drawSubsTitle() {
     const r = await subsFn("admin_translation_log").catch(() => ({ items: [] }));
     log.replaceChildren(r.items.length ? el("table", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, "Title"), el("th", {}, "Result"), el("th", {}, "Model")),
       ...r.items.map((x) => el("tr", {}, el("td", { class: "small" }, new Date(x.at).toLocaleString()), el("td", { class: "small" }, `${x.imdb || "?"}${x.season != null ? ` S${x.season}E${x.episode}` : ""}${x.from_dashboard ? " (from here)" : ""}`),
-        el("td", {}, x.code === "done" ? el("span", { class: "badge ok" }, "Finished") : el("span", { class: "small" }, `${MESSAGES[x.code] || x.code}${x.total ? ` (${x.done} of ${x.total} parts)` : ""}`)), el("td", { class: "muted small" }, x.model || ""))))
+        el("td", {}, x.code === "done" ? el("span", { class: "badge ok" }, "Finished") : el("span", { class: "small" }, `${MESSAGES[x.code] || x.code}${x.total ? ` (${x.done} of ${x.total} parts)` : ""}`, x.detail ? el("details", {}, el("summary", {}, "What was tried"), el("div", { class: "muted small", style: "overflow-wrap:anywhere" }, ...x.detail.split("; ").map((d) => el("div", {}, noteWords(d))))) : null)), el("td", { class: "muted small" }, x.model || ""))))
       : el("p", { class: "muted small" }, "None yet."));
   };
   const file = el("input", { type: "file", accept: ".srt,.vtt,.ass,.ssa,text/plain" });
@@ -1597,19 +2107,22 @@ function drawSubsTitle() {
     await subsFn("admin_library_add", { ...where(), lang: upLang.value, label: upName.value.trim() || f.name, text, makeDefault: upDefault.checked });
     file.value = ""; upName.value = ""; await loadLibrary();
   }, "Uploaded.");
-  box.append(
+  box.append(nowBox,
     el("h3", {}, "Your subtitles for this " + (t.media === "tv" ? "episode" : "movie")), lib,
     el("div", { class: "card" }, el("b", {}, "Upload a subtitle"),
       el("div", { class: "grid3" }, el("label", {}, "File (SRT, VTT, ASS)", file), el("label", {}, "Language", upLang), el("label", {}, "Name", upName)),
       el("div", { class: "row", style: "margin-top:8px" }, el("label", { style: "display:flex; gap:6px; align-items:center; margin:0" }, upDefault, "Make it the default on every TV"), el("span", { class: "spacer" }), el("button", { class: "primary", onclick: upload }, "Upload"))),
     el("h3", {}, "Check subtitles"),
     el("p", { class: "muted small" }, "The same search, ranking and AI translation the apps use, on the same server. Fill in what the app knows about the video and below is what it gets. The video file's name matters most: without it nothing can prove that a subtitle belongs to the file. If no Hebrew subtitle fits, one that does fit is translated (Arabic first, then English; a movie uses about 10 of the day's free requests). The apps know more than this page: they also compare the timing with the subtitles inside the video."),
-    el("div", { class: "grid2" }, el("label", {}, "Video file name", filename), el("label", {}, "Languages", langs), el("label", {}, "Spoken language of the video", audio), el("label", {}, "Subtitles already in the video", inside)),
+    el("div", { class: "grid2" }, el("label", {}, "Video file name", filename, names), el("label", {}, "Languages", langs), el("label", {}, "Spoken language of the video", audio), el("label", {}, "Subtitles already in the video", inside)),
     el("div", { class: "row", style: "margin-top:8px" }, el("button", { class: "primary", onclick: search }, "Check subtitles")),
     providersBox, aiBox, results, el("div", { id: "subsPreview" }),
     el("details", { class: "group" }, el("summary", {}, "Latest AI translations, on every device"), log));
   loadLog();
   loadLibrary();
+  // What it is like now, without translating anything: that starts only from the button.
+  nowBox.replaceChildren(el("p", { class: "muted small" }, "Looking up what the apps show, and what people watched with…"));
+  look().catch((e) => { if (alive()) nowBox.replaceChildren(el("p", { class: "small" }, msg(e))); });
 }
 
 async function previewSub(id) {
@@ -1746,21 +2259,6 @@ function qrMatrix(text) {
   return m;
 }
 
-/** Settings: each titled part becomes a group that opens and closes (the first one open). */
-function groupSections(main) {
-  const kids = [...main.children];
-  let group = null, first = true;
-  for (const k of kids) {
-    if (k.tagName === "H3") {
-      group = el("details", { class: "group" }, el("summary", {}, k.textContent));
-      if (first) { group.open = true; first = false; }
-      k.replaceWith(group);
-    } else if (group && k.tagName !== "H1") {
-      group.append(k);
-    }
-  }
-}
-
 // ───────────── Profile pictures (v10) ─────────────
 const AVATAR_BUCKET = "nachos-avatars";
 const AVATAR_GROUPS = { classics: "קלאסיקות", animation: "אנימציה", pixar: "פיקסאר", marvel: "מארוול", "star-wars": "מלחמת הכוכבים",
@@ -1865,15 +2363,17 @@ function streamgramBox() {
  * matched by IMDb id and ranked with Wizdom, Ktuvit and the others for each video file. The
  * personal installation link stays in Vault and only the server function uses it: TVs never get it.
  */
-function subszoneBox() {
+function subszoneBox(told) {
   const box = el("div");
   const statusLine = el("p", { class: "small" }, "…");
   rpc("nachos_admin_subszone_status").then((st) => {
+    told?.(st?.connected);
     statusLine.textContent = st?.connected ? `Connected (${st.host}). Its subtitles appear with the others on every TV.` : "Not connected.";
-  }).catch(() => { statusLine.textContent = "Not connected."; });
+  }).catch(() => { told?.(false); statusLine.textContent = "Not connected."; });
   const url = el("input", { type: "password", autocomplete: "off", placeholder: "https://…/i/<token>/manifest.json" });
   const save = (value) => run(async () => {
     const st = await rpc("nachos_admin_set_subszone", { p_url: value });
+    told?.(st?.connected);
     statusLine.textContent = st?.connected ? `Connected (${st.host}). Its subtitles appear with the others on every TV.` : "Not connected.";
     url.value = "";
   }, value ? "SubsZone connected. TVs see its subtitles right away." : "SubsZone disconnected.");
