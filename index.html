@@ -60,11 +60,17 @@
   .poster .cap { position:absolute; inset:auto 0 0 0; padding:14px 6px 4px; font-size:11px; line-height:1.2; background:linear-gradient(transparent, rgba(0,0,0,.85)); }
   .folderCard { margin:8px 0; background:var(--panel); } .folderCard.dragging { opacity:.4; } .folderCard.dropTarget { border-color:var(--blue); } .folderCard.hiddenRow { opacity:.55; }
   .folderCard .folderCard { background:var(--raised); border-inline-start:3px solid var(--blue); } .folderCard .inside { margin:6px 0 0 30px; overflow-wrap:anywhere; }
-  .posterWork { display:grid; grid-template-columns:minmax(110px, 190px) minmax(220px, 360px) 1fr; gap:18px; margin-top:12px; } .posterNow, #posterCanvas { width:100%; border-radius:12px; display:block; box-shadow:0 14px 40px rgba(0,0,0,.45); }
-  .posterIdeas { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:12px; margin-top:10px; } .posterIdeas button { padding:0; border-radius:10px; overflow:hidden; aspect-ratio:2/3; } .posterIdeas canvas { width:100%; height:100%; display:block; }
+  .posterPage { display:grid; grid-template-columns:minmax(290px, 360px) minmax(0, 1fr); gap:26px; margin-top:14px; } .posterControls { align-self:start; position:sticky; top:0; } .posterControls h3 { margin:18px 0 6px; } .posterChoice { margin:12px 0; display:flex; flex-direction:column; align-items:flex-start; gap:6px; } .posterChoice input[type=range] { width:100%; }
+  .posterTag { border-top:1px solid var(--line); padding:6px 0; min-height:52px; } .posterTag input[type=number] { padding:6px 8px; } @media (max-width:1100px) { .posterPage { grid-template-columns:minmax(0, 1fr); } .posterControls { position:static; } }
+  .np-row { display:flex; gap:14px; overflow-x:auto; padding:4px 2px 14px; } .np { --np-tab:rgb(28 27 41); --np-fade:11 13 22; position:relative; flex:0 0 auto; width:168px; aspect-ratio:2/3; container-type:size; border-radius:10px; overflow:hidden; background:rgb(var(--np-fade)); box-shadow:0 10px 26px rgba(0,0,0,.4); }
+  .np img { width:100%; aspect-ratio:2/3; display:block; object-fit:cover; } .np-under { aspect-ratio:2/3.345; }
+  .np-fade { position:absolute; inset:auto 0 0 0; height:24cqh; background:linear-gradient(transparent, rgb(var(--np-fade) / calc(var(--np-strength) * .96)) 78%); } .np-under .np-fade { height:14.4cqh; background:linear-gradient(transparent, rgb(var(--np-fade)) 28%); }
+  .np-tab { position:absolute; top:0; height:9.3cqh; padding:0 4.8cqh; display:flex; align-items:center; background:var(--np-tab); color:#fff; font-weight:700; font-size:5.4cqh; white-space:nowrap; border-radius:0 0 1.6cqh 1.6cqh; } .np-tab.np-center { left:50%; transform:translateX(-50%); } .np-tab.np-start { inset-inline-start:4cqh; }
+  .np-line { position:absolute; inset:auto 0 0 0; height:21cqh; display:flex; align-items:center; justify-content:center; gap:.35em; color:rgb(255 255 255 / .62); font-weight:600; font-size:5.4cqh; white-space:nowrap; } .np-under .np-line { height:10.3cqh; }
+  .np-number { position:absolute; inset-inline-start:3cqh; bottom:12cqh; font-size:22cqh; line-height:.8; font-weight:800; color:#fff; text-shadow:0 1cqh 4cqh rgb(0 0 0 / .8); }
   .posterGrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:16px; margin-top:10px; } .posterGrid figure { margin:0; background:var(--raised); border:1px solid var(--line); border-radius:12px; overflow:hidden; } .posterGrid figure.used { border-color:var(--blue); }
   .posterGrid img { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; } .posterGrid figcaption { padding:10px; display:flex; flex-direction:column; gap:4px; } .posterGrid figcaption .row { gap:6px; margin-top:4px; } .posterGrid button { padding:6px 10px; font-size:13px; }
-  button.poster { padding:0; } .poster.chosen { outline:3px solid var(--blue); outline-offset:-3px; } @media (max-width:1100px) { .posterWork { grid-template-columns:1fr 2fr; } .posterWork > :last-child { grid-column:1 / -1; } }
+  button.poster { padding:0; } .poster.chosen { outline:3px solid var(--blue); outline-offset:-3px; }
   .tree { margin-top:8px; } .tree ul { margin:4px 0; padding-inline-start:18px; } .tree li { margin:3px 0; font-size:13px; }
   .choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin-top:8px; } .choices button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:start; }
   .gallery { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin-top:12px; max-height:60vh; overflow:auto; } .gallery button { padding:0; overflow:hidden; aspect-ratio:16/9; } .gallery img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -351,7 +357,7 @@ function render() {
     side.append(el("p", { class: "muted small" }, "Pick a movie or an episode, compare subtitles from every provider with how well each matches the video, preview them, and add your own. A default subtitle is picked first on every device."));
     renderSubtitles();
   } else if (tab === "posters") {
-    side.append(el("p", { class: "muted small" }, "Make a Hebrew poster for a title that has none: its real artwork, with the Hebrew name set in proper lettering. The original stays as it is, and you can go back to it at any time."));
+    side.append(el("p", { class: "muted small" }, "The design of every poster in every app: what it shows and how it looks. What you see here is what the apps draw."));
     renderPosters();
   } else if (tab === "settings") {
     side.append(el("p", { class: "muted small" }, "Keys and options for every app, grouped by what they're for. Open a group to change it."));
@@ -374,6 +380,7 @@ async function renderPerson() {
 
   // Details
   const form = { display_name: p.display_name, max_devices: p.max_devices, expires_at: p.expires_at ? p.expires_at.slice(0, 10) : "", language: p.language, notes: p.notes };
+  const may = el("div", { class: "row" }, el("span", { class: "muted loading" }, "Loading…"));
   main.append(el("h3", {}, "Details"),
     el("div", { class: "grid3" },
       el("div", {}, el("label", {}, "Display name"), el("input", { value: form.display_name, oninput: (e) => (form.display_name = e.target.value) })),
@@ -398,11 +405,25 @@ async function renderPerson() {
       el("button", { class: "danger", onclick: () => prompt(`Delete ${p.username} permanently? Their devices, assignments and per-person logins are removed. Type the name to confirm.`) === p.username &&
           run(async () => { await fn("admin_delete_user", { userId: p.user_id }); selected = null; await reload(); }, "Deleted.") }, "Delete")));
 
+  // What this person may do. The server keeps to it too, so an old app can't go around it.
+  main.append(el("h3", {}, "Permissions"), may);
+  rest.get("nachos_accounts", `user_id=eq.${p.user_id}&select=*`).then(([a]) => {
+    if (!a || !("can_download" in a)) return may.replaceChildren(el("p", { class: "note" }, "The download permission needs the latest 01_nachos_schema.sql."));
+    const box = el("input", { type: "checkbox", id: "canDownload", checked: a.can_download, style: "width:auto" });
+    box.onchange = () => run(async () => {
+      try { await rest.update("nachos_accounts", `user_id=eq.${p.user_id}`, { can_download: box.checked }); } catch (e) { box.checked = !box.checked; throw e; }
+    }, box.checked ? "Downloads allowed. The apps show the button within minutes." : "Downloads turned off. The button disappears within minutes; the server refuses from now.");
+    may.replaceChildren(el("label", { class: "row", style: "margin:0; color:var(--text)" }, box, "May download movies and episodes to a device"));
+  }, (e) => may.replaceChildren(el("p", { class: "note" }, msg(e))));
+
   // Sources assigned
   const box = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
   main.append(el("h3", {}, "Sources"), box);
   const devBox = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
   main.append(el("h3", {}, "Devices"), devBox);
+  const syncBox = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
+  main.append(el("h3", {}, "Shared history"), syncBox);
+  renderSync(p, syncBox);
   const prefBox = el("div");
   main.append(el("h3", {}, "Preferences"), prefBox);
   const profBox = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
@@ -435,15 +456,16 @@ async function renderPerson() {
     el("p", { class: "muted small" }, "“Own login” is this person's own user on that server or their own IPTV line. Without it, the source's shared login is used."));
 
   devBox.replaceChildren();
-  const dt = el("table", {}, el("tr", {}, el("th", {}, "Device"), el("th", {}, "App"), el("th", {}, "Last seen"), el("th", {}, "State"), el("th", {})));
+  const dt = el("table", {}, el("tr", {}, el("th", {}, "Device"), el("th", {}, "App"), el("th", {}, "Last seen"), el("th", {}, "History sync"), el("th", {}, "State"), el("th", {})));
   for (const d of devices) {
     dt.append(el("tr", {}, el("td", {}, d.model || d.device_id.slice(0, 12)), el("td", { class: "muted" }, d.app_version || "—"), el("td", {}, fmtDate(d.last_seen)),
+      el("td", { class: d.synced_at ? "" : "muted" }, d.synced_at ? [fmtDate(d.synced_at), el("br"), el("span", { class: "muted small" }, d.sent_count ? `sent ${count(d.sent_count, "change")}` : "only received")] : "Not yet"),
       el("td", {}, d.revoked ? el("span", { class: "badge off" }, "Signed out") : el("span", { class: "badge ok" }, "Active")),
       el("td", {}, d.revoked
         ? el("button", { onclick: () => run(async () => { await rpc("nachos_admin_forget_device", { p_device: d.id }); await reload(); }, "Removed.") }, "Remove")
         : el("button", { class: "danger", onclick: () => run(async () => { await rpc("nachos_admin_revoke_devices", { p_account: p.user_id, p_device: d.id }); await reload(); }, "Signed out.") }, "Sign out"))));
   }
-  if (!devices.length) dt.append(el("tr", {}, el("td", { colspan: 5, class: "muted" }, "No devices yet. They appear after the first sign-in.")));
+  if (!devices.length) dt.append(el("tr", {}, el("td", { colspan: 6, class: "muted" }, "No devices yet. They appear after the first sign-in.")));
   devBox.append(dt, devices.some((d) => !d.revoked) ? el("button", { class: "danger", style: "margin-top:10px", onclick: () => run(async () => {
     await rpc("nachos_admin_revoke_devices", { p_account: p.user_id, p_device: null }); await reload(); }, "All devices signed out.") }, "Sign out all devices") : null);
 
@@ -462,6 +484,18 @@ async function renderPerson() {
         const langs = pf.subtitleLanguages.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z]{2,3}$/.test(x));
         await rest.update("nachos_preferences", `account_id=eq.${p.user_id}`, { data: { ...data, subtitleLanguages: langs, autoSubtitles: pf.autoSubtitles, autoplayNext: pf.autoplayNext, autoSource: pf.autoSource, maxQuality: pf.maxQuality } });
       }, "Preferences saved.") }, "Save preferences")));
+}
+
+/** How much each profile has, so it's clear whether what was watched arrived. Numbers only, no titles. */
+async function renderSync(p, box) {
+  let list;
+  try { list = await rpc("nachos_admin_sync", { p_account: p.user_id }); }
+  catch (e) { return box.replaceChildren(el("p", { class: "note" }, /nachos_admin_sync|404|PGRST202/i.test(e.message) ? "This view needs the latest 01_nachos_schema.sql." : msg(e))); }
+  if (selected?.user_id !== p.user_id) return;
+  if (!list.length) return box.replaceChildren(el("p", { class: "muted small" }, "Nothing yet. It fills up once a device with the new app plays something."));
+  box.replaceChildren(el("table", { id: "syncTable" }, el("tr", {}, ...["Profile", "Continue watching", "Watched", "Saved", "Likes", "Last watched"].map((x) => el("th", {}, x))),
+    ...list.map((x) => el("tr", {}, el("td", { dir: "auto" }, x.name || `Profile ${x.id}`), el("td", {}, String(x.continue)), el("td", {}, String(x.watched)), el("td", {}, String(x.saved)), el("td", {}, String(x.marks)), el("td", {}, x.last ? fmtDate(new Date(x.last).toISOString()) : "—")))),
+    el("p", { class: "muted small" }, "The same for every device of this person. A device that watched something but sent nothing above is the one that isn't syncing."));
 }
 
 function isPrivateAddress(address) {
@@ -644,7 +678,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v28";
+const DASHBOARD_VERSION = "v29";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -657,7 +691,7 @@ async function loadSettings() {
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
 // (telegram didn't change since v25.)
-const EXPECTED_FUNCTIONS = { nachos: "v28", subtitles: "v28", telegram: "v25" };
+const EXPECTED_FUNCTIONS = { nachos: "v29", subtitles: "v28", telegram: "v25" };
 function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
@@ -701,22 +735,6 @@ async function renderSettings() {
   const put = (values) => rest.update("nachos_settings", "id=eq.1", values);
 
   // ── What people see ──
-  const own = el("input", { value: st.poster_pattern || "", dir: "ltr", placeholder: "https://…/{imdb_id}…" });
-  const ownBox = el("div", { style: "margin:8px 0 0 24px" }, own,
-    el("p", { class: "muted small" }, "{imdb_id} or {tmdb_id} stands for the title. {lang} becomes he or en, for a service that has posters in both languages. A title the address has no poster for keeps its ordinary one."));
-  const style = (value, title, text) => el("label", { class: "row", style: "align-items:flex-start; flex-wrap:nowrap; margin:6px 0" },
-    el("input", { type: "radio", name: "posterStyle", value, checked: (value === "own") === !!st.poster_pattern, style: "width:auto; margin-top:4px", onchange: () => { ownBox.hidden = value !== "own"; } }), el("span", {}, title, el("br"), el("span", { class: "muted small" }, text)));
-  ownBox.hidden = !st.poster_pattern;
-  const posterState = (pattern) => ["", pattern ? "Another service" : "BetterPosters"];
-  const posters = settingSection("Posters", "Where the poster of each title comes from", posterState(st.poster_pattern),
-    style("better", "BetterPosters", "In English: BetterPosters, with ratings. In Hebrew: the title's Hebrew poster from TMDB, and where none exists, the BetterPosters one (BetterPosters itself has no Hebrew posters)."),
-    style("own", "Another service", "Any service that gives a poster at an address of its own."), ownBox,
-    saveRow(async () => {
-      const pattern = main.querySelector("input[name=posterStyle]:checked").value === "own" ? own.value.trim() : "";
-      if (!ownBox.hidden && !pattern) throw new Error("Paste the service's address, or choose BetterPosters.");
-      if (pattern && (!pattern.startsWith("https://") || !/\{(imdb_id|tmdb_id)\}/.test(pattern))) throw new Error("The poster address must start with https:// and contain {imdb_id} or {tmdb_id}.");
-      await put({ poster_pattern: pattern }); posters.state(posterState(pattern));
-    }));
   const pictures = settingSection("Profile pictures", "The pictures people choose from", ["", st.avatars?.length ? `${st.avatars.length} of your own` : "The app's own"], avatarsBox(st));
 
   // ── Movies, shows and lists ──
@@ -787,7 +805,7 @@ async function renderSettings() {
   const part = (title, text) => el("div", { class: "settingsPart" }, el("h3", {}, title), el("p", { class: "muted small" }, text));
   main.replaceChildren(...[el("h1", {}, "Settings"), failed,
     el("p", { class: "muted small" }, "Rows and collections are in Home screen, media servers and Live TV in Sources, and each person's own options in People."),
-    part("Look", "What everyone sees."), posters, pictures,
+    part("Look", "What everyone sees. The poster design has its own page: Posters."), pictures,
     part("Movies and shows", "Where titles, lists and extra shows come from."), movieData, lists, israel, streamgram,
     part("Subtitles", "Where Hebrew subtitles come from. What each title gets is in the Subtitles tab."), ai, subszone, telegram,
     part("Technical", "Needed only after an update, or when something doesn't work."), versions, qr].filter(Boolean));
@@ -1147,7 +1165,7 @@ function homeRowCard(r, i) {
       drawHome();
     } }, r.type === "collection" ? "Take off Home" : "Delete")),
     el("div", { class: "row", style: "margin:4px 0 0 30px" }, el("span", { class: "muted small" }, what + (r.hidden ? " · hidden" : "")), el("span", { class: "spacer" }),
-      r.type === "collection" || r.type === "recent" ? null : tick(r.ranked === true, (on) => { if (on) r.ranked = true; else delete r.ranked; }, "Top 10: number the first ten")));
+      r.type === "collection" ? null : tick(r.ranked === true, (on) => { r.ranked = on; }, "Show numbers 1 to 10")));
   if (r._open && r.type === "genre") {
     const media = el("select", {}, el("option", { value: "movie" }, "Movies"), el("option", { value: "tv" }, "Shows"));
     media.value = r.media === "tv" ? "tv" : "movie";
@@ -1982,321 +2000,195 @@ function drawStremioImport(box, r, name, close) {
     el("div", { class: "row" }, go, el("button", { onclick: close }, "Cancel"))));
 }
 
-// ───────────── Hebrew posters (v28) ─────────────
-// The artwork stays exactly as it is (TMDB has most posters without any lettering); the Hebrew title
-// is set on it here, in the browser, with real fonts. No AI and nothing to pay for: an AI that paints
-// a poster changes the picture and still misspells Hebrew. A finished poster is a new file in your own
-// storage, so TMDB's original is never touched, and the apps use it once it is put "in use".
+// ───────────── Poster design (v29) ─────────────
+// One design for every poster in every app. TMDB's own poster, with its title, is never touched: the
+// apps draw a tab ("#24 Today") and a line ("Drama • ★ 7.1") over the picture, by these settings. The
+// rules and measures are in CONTRACT-v29.md, section 3; this page draws them the same way.
 
-const POSTER_BUCKET = "nachos-posters";
-const POSTER_W = 1000, POSTER_H = 1500;
-/** Free fonts with Hebrew letters made for titles (Google Fonts, Open Font License). */
-const POSTER_FONTS = { "Karantina": "700", "Heebo": "900", "Rubik": "800", "Secular One": "400", "Suez One": "400", "Frank Ruhl Libre": "900", "Fredoka": "700", "Assistant": "600", "Noto Serif Hebrew": "800" };
-/**
- * The looks. fit: "block" sets every line to the full width (a stacked film title), "even" keeps one
- * size. rule: a thin line between the title and the small words. track: space between letters (em).
- */
-const POSTER_LOOKS = {
-  tall: { name: "Tall and tight", font: "Karantina", fit: "block", track: 0, lead: 0.80, max: 430, fill: "white" },
-  bold: { name: "Bold blocks", font: "Heebo", fit: "block", track: -0.02, lead: 0.92, max: 300, fill: "accentLast" },
-  classic: { name: "Classic serif", font: "Frank Ruhl Libre", fit: "even", track: 0, lead: 1.0, max: 215, fill: "gold", rule: true },
-  modern: { name: "Clean", font: "Secular One", fit: "even", track: 0, lead: 1.04, max: 200, fill: "white", rule: true },
-  epic: { name: "Epic", font: "Suez One", fit: "even", track: 0.01, lead: 1.0, max: 230, fill: "metal" },
-  quiet: { name: "Quiet drama", font: "Noto Serif Hebrew", fit: "even", track: 0.03, lead: 1.12, max: 150, fill: "white" },
-  playful: { name: "Playful", font: "Fredoka", fit: "even", track: -0.01, lead: 0.96, max: 245, fill: "bright", outline: true },
-};
-/** The looks that suit a kind of film best, first the best one. */
-const LOOKS_BY_GENRE = { 16: ["playful", "tall"], 10751: ["playful", "modern"], 35: ["playful", "bold"], 27: ["tall", "quiet"], 53: ["tall", "modern"], 80: ["tall", "classic"], 28: ["bold", "epic"], 12: ["epic", "bold"], 878: ["modern", "bold"], 14: ["epic", "classic"],
-  10749: ["classic", "quiet"], 18: ["quiet", "classic"], 36: ["classic", "epic"], 10752: ["epic", "classic"], 37: ["epic", "tall"], 99: ["modern", "quiet"], 10402: ["bold", "modern"], 10759: ["bold", "epic"], 10765: ["epic", "modern"], 10764: ["bold", "modern"] };
+// ── poster rules:start (no page here, so test/test_posters.mjs can run them) ──
+const POSTER_DEFAULT = { version: 1, mode: "design", place: "under", rating: true, genre: true,
+  tags: [{ type: "today", max: 100 }, { type: "new", days: 30 }, { type: "top", min: 8.3 }], tagPlace: "center", color: "art", accent: "#527f8d", strength: 100 };
+const POSTER_GENRES = { 28: ["אקשן", "Action"], 12: ["הרפתקאות", "Adventure"], 16: ["אנימציה", "Animation"], 35: ["קומדיה", "Comedy"], 80: ["פשע", "Crime"], 99: ["תיעודי", "Documentary"],
+  18: ["דרמה", "Drama"], 10751: ["משפחה", "Family"], 14: ["פנטזיה", "Fantasy"], 36: ["היסטוריה", "History"], 27: ["אימה", "Horror"], 10402: ["מוזיקה", "Music"], 9648: ["מסתורין", "Mystery"],
+  10749: ["רומנטיקה", "Romance"], 878: ["מדע בדיוני", "Sci-Fi"], 10770: ["סרט טלוויזיה", "TV Movie"], 53: ["מתח", "Thriller"], 10752: ["מלחמה", "War"], 37: ["מערבון", "Western"], 10759: ["אקשן", "Action"],
+  10762: ["ילדים", "Kids"], 10763: ["חדשות", "News"], 10764: ["ריאליטי", "Reality"], 10765: ["מדע בדיוני", "Sci-Fi"], 10766: ["אופרת סבון", "Soap"], 10767: ["אירוח", "Talk"], 10768: ["מלחמה ופוליטיקה", "Politics"] };
 
-// ── setting the title (poster:start; no page here, so test/test_posters.mjs can run it) ──
-/** Hebrew words that belong to the next one: a line never ends with them. */
-const HE_GLUE = new Set("של את על אל עם אם כי לא גם או כל בן בת מי מה זה זו יש אין עד בין רק כמו אני הוא היא".split(" "));
-/** "שר הטבעות: שני הצריחים" is a name and a second, smaller one. */
-function splitTitle(title) {
-  const t = String(title || "").trim().replace(/\s+/g, " ");
-  const m = t.match(/^(.{2,}?)\s*(?::|\s[-–—]\s|\s\|\s)\s*(.{2,})$/);
-  return m ? { main: m[1].trim(), sub: m[2].trim() } : { main: t, sub: "" };
+/** What is saved, made whole and safe to use. */
+function posterStyleOf(saved) {
+  const s = saved && typeof saved === "object" ? saved : {}, d = POSTER_DEFAULT;
+  const one = (value, allowed, other) => (allowed.includes(value) ? value : other);
+  const num = (value, low, high, other) => (Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : other);
+  const tag = (t) => (t?.type === "today" ? { type: "today", max: Math.round(num(t.max, 1, 100, 100)) } : t?.type === "new" ? { type: "new", days: Math.round(num(t.days, 1, 365, 30)) }
+    : t?.type === "top" ? { type: "top", min: num(t.min, 1, 10, 8.3) } : null);
+  const tags = (Array.isArray(s.tags) ? s.tags : d.tags).map(tag).filter(Boolean).filter((t, i, all) => all.findIndex((x) => x.type === t.type) === i);
+  return { version: 1, mode: one(s.mode, ["design", "plain", "service"], d.mode), place: one(s.place, ["under", "over"], d.place), rating: s.rating !== false, genre: s.genre !== false, tags,
+    tagPlace: one(s.tagPlace, ["center", "start"], d.tagPlace), color: one(s.color, ["art", "dark", "accent"], d.color), accent: /^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : d.accent, strength: Math.round(num(s.strength, 40, 100, d.strength)) };
 }
-/** Every way to put the words on 1 to 4 lines, leaving out those that end a line with a word that leans on the next. */
-function lineChoices(text, most = 4) {
-  const words = text.split(" ").filter(Boolean), out = [];
-  const go = (at, lines) => {
-    if (at === words.length) { out.push(lines); return; }
-    if (lines.length === most) return;
-    for (let to = at + 1; to <= words.length; to++) {
-      if (to < words.length && HE_GLUE.has(words[to - 1])) continue;
-      if (to < words.length && lines.length === most - 1) continue;
-      go(to, [...lines, words.slice(at, to).join(" ")]);
+
+/** What a poster says: { tag, line: { genre, rating } }. [x] is a title as TMDB lists it, [place] its place today. */
+function posterWords(style, x, { place = 0, numbered = false, he = true, now = Date.now() } = {}) {
+  let tag = "";
+  for (const t of style.tags) {
+    if (t.type === "today" && !numbered && place > 0 && place <= t.max) tag = he ? `\u2066#${place}\u2069 היום` : `#${place} Today`;
+    if (t.type === "new") {
+      const at = Date.parse(x.release_date || x.first_air_date || "");
+      if (at <= now && now - at <= t.days * 86400_000) tag = he ? "חדש" : "New";
     }
+    if (t.type === "top" && x.vote_average >= t.min && x.vote_count >= 1000) tag = he ? "מדורג גבוה" : "Top rated";
+    if (tag) break;
+  }
+  const enough = x.vote_average > 0 && (x.vote_count === undefined || x.vote_count >= 10);
+  return { tag, genre: style.genre ? POSTER_GENRES[x.genre_ids?.[0]]?.[he ? 0 : 1] || "" : "", rating: style.rating && enough ? x.vote_average.toFixed(1) : "" };
+}
+
+const toHsl = ([r, g, b]) => {
+  r /= 255; g /= 255; b /= 255;
+  const top = Math.max(r, g, b), low = Math.min(r, g, b), l = (top + low) / 2, d = top - low;
+  if (!d) return [0, 0, l];
+  return [(top === r ? ((g - b) / d + 6) % 6 : top === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60, d / (1 - Math.abs(2 * l - 1)), l];
+};
+const fromHsl = ([h, s, l]) => [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+const limited = (rgb, low, high) => { const [h, s, l] = toHsl(rgb); return fromHsl([h, s, Math.min(high, Math.max(low, l))]); };
+/** The tab's and the fade's colours, from the small picture's pixels (RGBA, row by row). */
+function posterColors(style, data, w, h) {
+  const dark = { tab: [28, 27, 41], fade: [11, 13, 22] };
+  if (style.color === "dark" || (style.color === "art" && !data)) return dark;
+  if (style.color === "accent") return { tab: limited([1, 3, 5].map((i) => parseInt(style.accent.slice(i, i + 2), 16)), .14, .42), fade: dark.fade };
+  const average = (from, to) => {
+    const sum = [0, 0, 0]; let all = 0;
+    for (let y = from; y < to; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, p = [data[i], data[i + 1], data[i + 2]], weight = .15 + toHsl(p)[1];
+      for (let c = 0; c < 3; c++) sum[c] += p[c] * weight;
+      all += weight;
+    }
+    return sum.map((v) => v / all);
   };
-  if (words.length > 12) return [text.match(/.{1,22}(?:\s|$)/g)?.map((x) => x.trim()).filter(Boolean).slice(0, 6) || [text]];
-  go(0, []);
-  return out.length ? out : [[words.join(" ")]];
+  return { tab: limited(average(0, Math.max(1, Math.round(h * .25))), .14, .42), fade: limited(average(h - Math.max(1, Math.round(h * .1)), h), .05, .13) };
 }
-/**
- * The lines and their sizes that fill [box] best. [measure](text) = its width at size 1.
- * "block": each line as wide as the box, but no line more than 2.4 times another. "even": one size for all.
- */
-function setTitle(text, look, box, measure, forced = null) {
-  const choices = forced ? [forced] : lineChoices(text);
-  let best = null;
-  for (const lines of choices) {
-    const widths = lines.map((l) => measure(l) + Math.max(0, [...l].length - 1) * look.track);
-    let sizes;
-    if (look.fit === "block") {
-      sizes = widths.map((w) => Math.min(look.max, box.w / w));
-      const low = Math.min(...sizes); sizes = sizes.map((s) => Math.min(s, low * 2.4));
-    } else { const s = Math.min(look.max, box.w / Math.max(...widths)); sizes = lines.map(() => s); }
-    let height = sizes.reduce((n, s) => n + s * look.lead, 0);
-    if (height > box.h) { const k = box.h / height; sizes = sizes.map((s) => s * k); height = box.h; }
-    const used = sizes.map((s, i) => s * widths[i]);
-    // Large letters and lines of about one length are good; many lines and near-empty ones are not.
-    const area = sizes.reduce((n, s, i) => n + s * used[i], 0), ragged = 1 - Math.min(...used) / Math.max(...used), smallest = Math.min(...sizes);
-    const score = area / (box.w * box.h) + smallest / look.max * 0.8 - ragged * (look.fit === "block" ? 0.1 : 0.45) - (lines.length - 1) * 0.05;
-    if (!best || score > best.score) best = { lines, sizes, widths: used, height, score };
+// ── poster rules:end ──
+
+const smallPictures = new Map();
+/** 24×36 pixels of a poster (TMDB lets a page read its pictures); null when they can't be read. */
+function smallPicture(path) {
+  if (!smallPictures.has(path)) smallPictures.set(path, new Promise((ok) => {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onerror = () => ok(null);
+    im.onload = () => { try { const c = el("canvas", { width: 24, height: 36 }), g = c.getContext("2d"); g.drawImage(im, 0, 0, 24, 36); ok(g.getImageData(0, 0, 24, 36).data); } catch (_) { ok(null); } };
+    im.src = posterOf(path, "w342");
+  }));
+  return smallPictures.get(path);
+}
+
+function designedPoster(style, x, { place = 0, number = 0, he }) {
+  const words = style.mode === "design" ? posterWords(style, x, { place, numbered: !!number, he }) : null;
+  const box = el("div", { class: "np" + (words ? ` np-${style.place}` : ""), dir: he ? "rtl" : "ltr" }, el("img", { src: posterOf(x.poster_path, "w342"), alt: x.title || x.name || "", loading: "lazy" }));
+  if (words) {
+    box.style.setProperty("--np-strength", style.strength / 100);
+    box.append(el("div", { class: "np-fade" }));
+    if (words.tag) box.append(el("div", { class: `np-tab np-${style.tagPlace}` }, words.tag));
+    if (words.genre || words.rating) box.append(el("div", { class: "np-line" }, words.genre ? el("span", {}, words.genre) : null, words.genre && words.rating ? el("span", {}, "•") : null,
+      words.rating ? el("span", { dir: "ltr" }, "★ " + words.rating) : null));
+    (style.color === "art" ? smallPicture(x.poster_path) : Promise.resolve(null)).then((data) => {
+      const c = posterColors(style, data, 24, 36); box.style.setProperty("--np-tab", `rgb(${c.tab.join(" ")})`); box.style.setProperty("--np-fade", c.fade.join(" "));
+    });
   }
-  return best;
-}
-/** Where the picture is calmer, for the title: "top" or "bottom". [grey] is w × h brightness values. */
-function calmSide(grey, w, h) {
-  const busy = (from, to) => { let n = 0, sum = 0; for (let y = Math.floor(h * from); y < Math.floor(h * to) - 1; y++) for (let x = 0; x < w - 1; x++) { const i = y * w + x; sum += Math.abs(grey[i] - grey[i + 1]) + Math.abs(grey[i] - grey[i + w]); n++; } return sum / Math.max(1, n); };
-  // Titles stand at the bottom unless the top is clearly calmer.
-  return busy(0.04, 0.32) < busy(0.66, 0.96) * 0.55 ? "top" : "bottom";
-}
-/** The liveliest hue (0–359) in RGBA pixels; null for a grey picture. */
-function livelyHue(px) {
-  const sum = new Float32Array(24); let n = 0;
-  for (let i = 0; i < px.length; i += 4) {
-    const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255, hi = Math.max(r, g, b), c = hi - Math.min(r, g, b); n++;
-    if (hi < 0.15 || c < 0.12) continue;
-    const h = hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4;
-    sum[Math.min(23, Math.floor(h * 4))] += c * c;
-  }
-  const best = sum.indexOf(Math.max(...sum));
-  return sum[best] < n * 0.004 ? null : (best + 0.5) * 15;
-}
-/** Only the titles that really are in Hebrew: TMDB gives the original name back when it has none. */
-const hebrewTitle = (t) => (/[\u05d0-\u05ea]/.test(t || "") ? t.trim() : "");
-// ── poster:end ──
-
-const posterState = { hits: null, title: null, library: null, design: null };
-let posterFonts = null;
-/** The fonts, asked for only when this page is opened; a poster is never drawn before its font is there. */
-function loadPosterFonts() {
-  return (posterFonts ??= (async () => {
-    const link = el("link", { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?" + Object.entries(POSTER_FONTS).map(([f, w]) => `family=${f.replace(/ /g, "+")}:wght@${w}`).join("&") + "&display=swap" });
-    await new Promise((ok, no) => { link.onload = ok; link.onerror = () => no(new Error("The title fonts couldn't be loaded from fonts.googleapis.com. Check the connection and open this page again.")); document.head.append(link); });
-    await Promise.all(Object.entries(POSTER_FONTS).map(([f, w]) => document.fonts.load(`${w} 100px "${f}"`, "אבגד 2")));
-  })().catch((e) => { posterFonts = null; throw e; }));
-}
-const pictures = new Map();
-/** A TMDB picture this page may draw with (straight from TMDB, or else through your own server). */
-function artPicture(path, size) {
-  const id = size + path;
-  if (!pictures.has(id)) pictures.set(id, (async () => {
-    let blob;
-    try { const r = await fetch(`https://image.tmdb.org/t/p/${size}${path}`, { mode: "cors" }); if (!r.ok) throw 0; blob = await r.blob(); }
-    catch { const r = await fn("admin_picture", { path, size }); blob = new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: r.type }); }
-    return createImageBitmap(blob);
-  })().catch((e) => { pictures.delete(id); throw e; }));
-  return pictures.get(id);
-}
-/** What the picture itself says: its liveliest colour and where a title disturbs it least. */
-function readArt(img, design) {
-  const w = 48, h = 72, c = el("canvas", { width: w, height: h }), g = c.getContext("2d", { willReadFrequently: true });
-  placeArt(g, w, h, img, design);
-  const px = g.getImageData(0, 0, w, h).data, grey = new Float32Array(w * h);
-  for (let i = 0; i < grey.length; i++) grey[i] = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
-  return { hue: livelyHue(px), side: calmSide(grey, w, h) };
-}
-/** The picture over the whole poster; [design].zoom, .x and .y (0–100) choose the part of it. */
-function placeArt(g, w, h, img, design) {
-  const k = Math.max(w / img.width, h / img.height) * (design.zoom || 1), iw = img.width * k, ih = img.height * k;
-  g.drawImage(img, -(iw - w) * (design.x ?? 50) / 100, -(ih - h) * (design.y ?? 50) / 100, iw, ih);
-}
-const hsl = (h, s, l, a = 1) => `hsl(${h} ${s}% ${l}% / ${a})`;
-
-async function drawPoster(canvas, design) {
-  await loadPosterFonts();
-  const img = await artPicture(design.art, design.wide ? "w1280" : "w780"), W = canvas.width, H = canvas.height, k = W / POSTER_W, g = canvas.getContext("2d");
-  const art = readArt(img, design), look = POSTER_LOOKS[design.look] || POSTER_LOOKS.modern, hue = design.hue ?? art.hue, side = design.side === "auto" || !design.side ? art.side : design.side;
-  const plain = hue === null, h = hue ?? 220;
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = "high";
-  placeArt(g, W, H, img, design);
-  g.setTransform(k, 0, 0, k, 0, 0); g.direction = "rtl"; g.textAlign = "center"; g.textBaseline = "alphabetic";
-  // The title, measured first: the shade behind it is only as tall as it needs.
-  const font = (size, f = look.font) => `${POSTER_FONTS[f]} ${size}px "${f}"`;
-  const measure = (t) => { g.letterSpacing = "0px"; g.font = font(100); return g.measureText(t).width / 100; };
-  const { main, sub } = design.sub === undefined ? splitTitle(design.title) : { main: design.title, sub: design.sub };
-  const typed = main.includes("\n") ? main.split("\n").map((x) => x.trim()).filter(Boolean) : null;
-  const scale = (design.size || 100) / 100, box = { w: 840 * Math.min(1.1, scale), h: 520 * scale };
-  const set = setTitle(main.replace(/\n/g, " "), { ...look, max: look.max * scale }, box, measure, typed);
-  const small = [sub && { text: sub, size: Math.min(64, set.sizes[0] * 0.42), alpha: 1 }, design.original && { text: design.original, size: 34, alpha: 0.82, track: 5, ltr: !isHebrew(design.original) }, design.tagline && { text: design.tagline, size: 42, alpha: 0.9 }].filter(Boolean);
-  for (const s of small) { g.font = font(s.size, "Assistant"); g.letterSpacing = `${s.track || 0}px`; const w = g.measureText(s.text).width; if (w > 860) s.size *= 860 / w; }
-  const gapTop = look.rule && small.length ? 64 : 34, smallH = small.reduce((n, s) => n + s.size * 1.45, 0) + (small.length ? gapTop : 0), total = set.height + smallH;
-  const lift = (design.lift ?? 0) * 6, margin = 92;
-  const top = side === "top" ? margin + lift : side === "middle" ? (POSTER_H - total) / 2 - lift : POSTER_H - margin - total - lift;
-  // A shade in the picture's own colour, easing in so no edge shows.
-  const deep = (a) => hsl(h, plain ? 8 : 46, 7, a), strong = (design.shade ?? 85) / 100, reach = total + 420;
-  const ease = [[0, 0], [0.18, 0.05], [0.36, 0.20], [0.54, 0.46], [0.72, 0.74], [0.88, 0.92], [1, 1]];
-  if (side === "middle") {
-    const s = g.createRadialGradient(500, top + total / 2, 0, 500, top + total / 2, 900);
-    s.addColorStop(0, deep(0.72 * strong)); s.addColorStop(0.5, deep(0.42 * strong)); s.addColorStop(1, deep(0)); g.fillStyle = s; g.fillRect(0, 0, POSTER_W, POSTER_H);
-  } else {
-    const from = side === "top" ? Math.min(POSTER_H, top + total + 340) : Math.max(0, top - 340), to = side === "top" ? 0 : POSTER_H;
-    const s = g.createLinearGradient(0, from, 0, from + (to - from));
-    for (const [at, a] of ease) s.addColorStop(at, deep(a * 0.96 * strong));
-    g.fillStyle = s; g.fillRect(0, Math.min(from, to), POSTER_W, Math.abs(to - from));
-    // The other end is a little darker too, so the whole poster holds together.
-    const other = side === "top" ? [POSTER_H, POSTER_H - 260] : [0, 220], o = g.createLinearGradient(0, other[0], 0, other[1]);
-    o.addColorStop(0, deep(0.42 * strong)); o.addColorStop(1, deep(0)); g.fillStyle = o; g.fillRect(0, Math.min(...other), POSTER_W, 260);
-  }
-  // The title.
-  const fill = design.fill || look.fill, accent = plain ? "#f0d9a4" : hsl(h, 88, 70);
-  let y = top;
-  set.lines.forEach((line, i) => {
-    const size = set.sizes[i]; g.font = font(size); g.letterSpacing = `${look.track * size}px`;
-    const m = g.measureText(line), rise = m.actualBoundingBoxAscent, drop = m.actualBoundingBoxDescent;
-    const base = y + (size * look.lead - (rise + drop)) / 2 + rise;
-    const paint = () => {
-      const up = (stops) => { const x = g.createLinearGradient(0, base - rise, 0, base + drop); stops.forEach(([a, c]) => x.addColorStop(a, c)); return x; };
-      if (fill === "gold") return up([[0, "#fff3d2"], [0.5, "#edca83"], [1, "#b98a3f"]]);
-      if (fill === "metal") return up([[0, "#ffffff"], [0.46, "#dfe5ee"], [0.54, "#aab4c4"], [1, "#eef2f8"]]);
-      if (fill === "bright") return up([[0, "#ffffff"], [0.35, hsl(h, 95, 82)], [1, plain ? "#ffd23f" : hsl(h, 92, 62)]]);
-      if (fill === "accent" || (fill === "accentLast" && i === set.lines.length - 1 && set.lines.length > 1)) return accent;
-      return "#ffffff";
-    };
-    // A soft shadow far out, a tight one close by: it reads on any picture without looking outlined.
-    g.save(); g.shadowColor = deep(0.75); g.shadowBlur = 54 * k; g.shadowOffsetY = 10 * k; g.fillStyle = deep(0.9); g.fillText(line, 500, base); g.restore();
-    if (look.outline) { g.save(); g.lineJoin = "round"; g.lineWidth = size * 0.13; g.strokeStyle = plain ? "#1c1d24" : hsl(h, 60, 15); g.strokeText(line, 500, base); g.restore(); }
-    g.save(); g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 8 * k; g.shadowOffsetY = 3 * k; g.fillStyle = paint(); g.fillText(line, 500, base); g.restore();
-    y += size * look.lead;
-  });
-  g.letterSpacing = "0px";
-  if (small.length) {
-    if (look.rule) { const r = g.createLinearGradient(360, 0, 640, 0); r.addColorStop(0, "transparent"); r.addColorStop(0.5, accent); r.addColorStop(1, "transparent"); g.fillStyle = r; g.fillRect(360, y + 30, 280, 3); }
-    y += gapTop;
-    for (const s of small) { g.font = font(s.size, "Assistant"); g.letterSpacing = `${s.track || 0}px`; g.direction = s.ltr ? "ltr" : "rtl"; g.fillStyle = `rgba(255,255,255,${s.alpha})`; g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 10 * k; g.fillText(s.text, 500, y + s.size); y += s.size * 1.45; }
-    g.shadowBlur = 0; g.shadowColor = "transparent"; g.letterSpacing = "0px"; g.direction = "rtl";
-  }
-  return { side, hue: art.hue, lines: set.lines };
+  if (number) box.append(el("div", { class: "np-number" }, String(number)));
+  return box;
 }
 
-/** Suggestions: the best looks for this kind of title on its best artworks, each combination once. */
-function posterIdeas(t, round) {
-  const suited = [...new Set([...(t.genres || []).flatMap((g) => LOOKS_BY_GENRE[g] || []), ...Object.keys(POSTER_LOOKS)])], arts = t.arts.length ? t.arts : [], out = [];
-  for (let i = 0; i < 6 && arts.length; i++) {
-    const n = round * 6 + i, look = suited[n % suited.length], a = arts[(Math.floor(n / 2) + Math.floor(n / suited.length)) % arts.length];
-    out.push({ art: a.path, wide: a.wide, lettered: a.lettered, look, title: t.he || "", side: "auto", size: 100, shade: 85, zoom: 1, x: 50, y: 50 });
-  }
-  return out;
-}
-
-async function openPosterTitle(kind, id) {
-  const path = `${kind === "movie" ? "movie" : "tv"}/${id}`;
-  const [he, en] = await Promise.all([tmdbGet(path, { language: "he-IL", append_to_response: "images", include_image_language: "null,he,en" }), tmdbGet(path, { language: "en-US" })]);
-  const good = (list, min) => (list || []).filter((x) => x.width >= min).sort((a, b) => (b.vote_average || 0) * Math.log10(10 + (b.vote_count || 0)) - (a.vote_average || 0) * Math.log10(10 + (a.vote_count || 0)));
-  const im = he.images || {}, bare = good(im.posters, 700).filter((x) => !x.iso_639_1), wide = good(im.backdrops, 1200).filter((x) => !x.iso_639_1), lettered = good(im.posters, 700).filter((x) => x.iso_639_1);
-  posterState.title = {
-    kind, id, key: `${kind}:tmdb:${id}`, he: hebrewTitle(he.title || he.name), en: en.title || en.name, original: he.original_title || he.original_name, year: (en.release_date || en.first_air_date || "").slice(0, 4),
-    overview: he.overview || en.overview, tagline: hebrewTitle(he.tagline), genres: (en.genres || []).map((g) => g.id), genreNames: (en.genres || []).map((g) => g.name).join(", "), poster: en.poster_path, hebrewPosters: good(im.posters, 300).filter((x) => x.iso_639_1 === "he").length,
-    arts: [...bare.slice(0, 14).map((x) => ({ path: x.file_path })), ...wide.slice(0, 8).map((x) => ({ path: x.file_path, wide: true })), ...(bare.length || wide.length ? [] : lettered.slice(0, 6).map((x) => ({ path: x.file_path, lettered: true })))],
-  };
-  posterState.round = 0; posterState.design = posterIdeas(posterState.title, 0)[0] || null;
-  drawPosterEditor();
-}
-
-async function savePoster(use) {
-  const t = posterState.title, d = posterState.design;
-  if (!d.title.trim()) throw new Error("Write the Hebrew title first.");
-  const canvas = el("canvas", { width: POSTER_W, height: POSTER_H }); await drawPoster(canvas, d);
-  const as = (type, q) => new Promise((ok) => canvas.toBlob(ok, type, q));
-  let blob = await as("image/webp", 0.92); if (blob?.type !== "image/webp") blob = await as("image/jpeg", 0.92);
-  if (!blob || blob.size > 3_000_000) throw new Error("The finished picture is too large.");
-  const path = `${t.kind}/${t.id}/he-${newKey()}${newKey()}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
-  await uploadFile(POSTER_BUCKET, path, blob);
-  const row = await rest.insert("nachos_posters", { item_key: t.key, lang: "he", title: d.title.replace(/\s+/g, " ").trim().slice(0, 300), path, design: { ...d, en: t.en, year: t.year } });
-  if (use) await rpc("nachos_admin_use_poster", { p_item: t.key, p_lang: "he", p_id: row.id });
-  posterState.library = null; await drawPosterLibrary();
-  toast(use ? "Saved. The apps show it as soon as they next ask for news." : "Saved in the library.");
-}
-
-const posterUrl = (path) => `${cfg.url}/storage/v1/object/public/${POSTER_BUCKET}/${path}`;
-async function drawPosterLibrary() {
-  const box = $("posterLibrary"); if (!box) return;
-  try { posterState.library ??= await rest.get("nachos_posters", "order=created_at.desc&limit=500"); }
-  catch (e) { box.replaceChildren(el("p", { class: "note" }, /nachos_posters|not found|404|PGRST205/i.test(e.message) ? "The poster library needs the latest 01_nachos_schema.sql. Run it first." : msg(e))); return; }
-  const list = posterState.library;
-  box.replaceChildren(list.length ? el("div", { class: "posterGrid" }, ...list.map((p) => el("figure", { class: p.in_use ? "used" : "" },
-    el("img", { src: posterUrl(p.path), alt: p.title, loading: "lazy" }), el("figcaption", {}, el("b", { dir: "auto" }, p.title), el("span", { class: "muted small" }, [p.design?.en, p.design?.year].filter(Boolean).join(" · ")),
-      el("div", { class: "row" }, el("button", { class: p.in_use ? "primary" : "", "aria-pressed": String(p.in_use), onclick: () => run(async () => { await rpc("nachos_admin_use_poster", { p_item: p.item_key, p_lang: p.lang, p_id: p.in_use ? null : p.id }); posterState.library = null; await drawPosterLibrary(); }, p.in_use ? "The apps go back to TMDB's poster." : "In use in every app.") }, p.in_use ? "In use" : "Use"),
-        p.design?.art ? el("button", { onclick: () => run(async () => { const [kind, , id] = p.item_key.split(":"); await openPosterTitle(kind, Number(id)); const { en: _e, year: _y, ...d } = p.design; posterState.design = d; drawPosterEditor(); $("posterEditor").scrollIntoView({ behavior: "smooth" }); }) }, "Edit a copy") : null,
-        el("button", { class: "danger", onclick: () => run(async () => {
-          if (!confirm(`Delete this poster of "${p.title}" for good?${p.in_use ? " The apps go back to TMDB's." : ""}`)) return;
-          await rest.remove("nachos_posters", `id=eq.${p.id}`);
-          await request("DELETE", `/storage/v1/object/${POSTER_BUCKET}/${p.path}`).catch(() => undefined);
-          posterState.library = null; await drawPosterLibrary();
-        }) }, "Delete")))))) : el("p", { class: "muted small" }, "Nothing here yet. Find a title above and save its poster."));
-}
-
-/** The chosen title: the original beside the new one, ideas to start from, and everything that can be changed. */
-function drawPosterEditor() {
-  const box = $("posterEditor"), t = posterState.title; if (!box || !t) return;
-  if (!t.arts.length) { box.replaceChildren(el("p", { class: "note" }, "TMDB has no artwork large enough for this title, so a good poster can't be made from it. The apps keep showing its usual poster.")); return; }
-  const d = posterState.design;
-  const big = el("canvas", { width: 600, height: 900, id: "posterCanvas", role: "img", "aria-label": "The new poster" }), state = el("p", { class: "muted small" }, "Drawing…");
-  let last = 0;
-  const redraw = async () => { const me = ++last; state.textContent = "Drawing…"; const c = el("canvas", { width: 600, height: 900 });
-    try { const r = await drawPoster(c, d); if (me !== last) return; big.getContext("2d").drawImage(c, 0, 0); big.dataset.ready = String(me); state.textContent = d.lettered ? "This artwork already has lettering on it: TMDB has none without. Zoom or darken it so the two don't meet." : `${POSTER_LOOKS[d.look].name}. Saved at ${POSTER_W} × ${POSTER_H}.`; }
-    catch (e) { if (me === last) state.textContent = msg(e); } };
-  const change = (o, whole) => { Object.assign(d, o); if (whole) drawPosterEditor(); else redraw(); };
-  const slider = (label, key, min, max, step, standard) => { const i = el("input", { type: "range", min, max, step }); i.value = d[key] ?? standard; i.oninput = () => change({ [key]: Number(i.value) }); return el("label", {}, label, i); };
-  const choice = (label, key, options, standard) => { const s = el("select", {}, ...options.map(([v, n]) => el("option", { value: v }, n))); s.value = d[key] ?? standard; s.onchange = () => change({ [key]: s.value || undefined }); return el("label", {}, label, s); };
-  const parts = d.sub === undefined ? splitTitle(d.title) : { main: d.title, sub: d.sub };
-  const title = el("textarea", { dir: "rtl", rows: 2, id: "posterTitle", placeholder: "השם בעברית" }); title.value = parts.main; title.oninput = () => change({ title: title.value, sub: sub.value });
-  const sub = el("input", { dir: "rtl", placeholder: "אפשר להשאיר ריק" }); sub.value = parts.sub; sub.oninput = () => change({ title: title.value, sub: sub.value });
-  const line = el("input", { dir: "auto", placeholder: "Optional" }); line.value = d.tagline || ""; line.oninput = () => change({ tagline: line.value });
-  const ideas = el("div", { class: "posterIdeas" });
-  const showIdeas = () => { ideas.replaceChildren(...posterIdeas(t, posterState.round).map((idea) => { const c = el("canvas", { width: 240, height: 360 }), b = el("button", { type: "button", title: POSTER_LOOKS[idea.look].name, onclick: () => { posterState.design = { ...idea, title: d.title || idea.title, sub: d.sub, tagline: d.tagline, original: d.original }; drawPosterEditor(); } }, c);
-    drawPoster(c, { ...idea, title: d.title || idea.title || t.en, sub: d.sub }).catch(() => b.remove()); return b; })); };
-  box.replaceChildren(el("div", { class: "card" },
-    el("div", { class: "row" }, el("h2", { dir: "auto" }, t.he || t.en), el("span", { class: "muted small" }, [t.he ? t.en : "", t.year, t.kind === "movie" ? "Movie" : "Show", t.genreNames].filter(Boolean).join(" · "))),
-    t.he ? null : el("p", { class: "note" }, "TMDB has no Hebrew name for this title. Write it below; nothing is translated by itself, so no wrong name gets onto a poster."),
-    t.hebrewPosters ? el("p", { class: "muted small" }, `TMDB already has ${count(t.hebrewPosters, "Hebrew poster")} for it, which the apps show by themselves. One made here comes before it.`) : null,
-    t.overview ? el("p", { class: "muted small", dir: "auto" }, t.overview.slice(0, 260) + (t.overview.length > 260 ? "…" : "")) : null,
-    el("div", { class: "posterWork" },
-      el("div", {}, el("p", { class: "small muted" }, "Now"), t.poster ? el("img", { class: "posterNow", src: posterOf(t.poster, "w342"), alt: "The original poster" }) : el("p", { class: "muted small" }, "None")),
-      el("div", {}, el("p", { class: "small muted" }, "New"), big, state),
-      el("div", {}, el("label", {}, "Hebrew title (Enter starts a new line)", title), el("label", {}, "Second title, smaller", sub), el("label", {}, "A line below it", line),
-        t.tagline && !d.tagline ? el("button", { type: "button", onclick: () => change({ tagline: t.tagline }, true) }, "Use TMDB's Hebrew tagline") : null,
-        el("label", { class: "row" }, (() => { const c = el("input", { type: "checkbox", checked: !!d.original, style: "width:auto" }); c.onchange = () => change({ original: c.checked ? t.en : undefined }); return c; })(), "The English name in small letters"),
-        el("div", { class: "grid2" }, choice("Lettering", "look", Object.entries(POSTER_LOOKS).map(([v, l]) => [v, l.name]), "modern"), choice("Colour of the title", "fill", [["", "The look's own"], ["white", "White"], ["gold", "Gold"], ["metal", "Silver"], ["accent", "From the picture"], ["bright", "Bright, from the picture"]], ""),
-          choice("Where", "side", [["auto", "The calmer end"], ["bottom", "Bottom"], ["middle", "Middle"], ["top", "Top"]], "auto"), slider("Size", "size", 50, 140, 5, 100), slider("Move it", "lift", -10, 60, 1, 0), slider("Shade behind it", "shade", 20, 100, 5, 85),
-          slider("Zoom the picture", "zoom", 1, 2, 0.02, 1), slider("Picture left or right", "x", 0, 100, 1, 50), slider("Picture up or down", "y", 0, 100, 1, 50)),
-        el("div", { class: "row", style: "margin-top:12px" }, el("button", { class: "primary", id: "posterUse", onclick: () => run(() => savePoster(true)) }, "Save and use in the apps"), el("button", { id: "posterSave", onclick: () => run(() => savePoster(false)) }, "Save to the library")))),
-    el("div", { class: "row", style: "margin-top:12px" }, el("h3", { style: "margin:0" }, "Other ideas"), el("span", { class: "spacer" }), el("button", { id: "posterMore", onclick: () => { posterState.round++; showIdeas(); } }, "More ideas")), ideas,
-    el("h3", {}, "Artwork"), el("div", { class: "posters" }, ...t.arts.map((a) => el("button", { type: "button", class: "poster" + (a.wide ? " wide" : "") + (a.path === d.art ? " chosen" : ""), title: a.wide ? "A wide picture: choose the part with the sliders" : a.lettered ? "Has lettering" : "Without lettering", onclick: () => change({ art: a.path, wide: a.wide, lettered: a.lettered, x: 50, y: 50, zoom: 1 }, true) }, el("img", { src: posterOf(a.path, a.wide ? "w300" : "w154"), alt: "", loading: "lazy" }))))));
-  redraw(); showIdeas();
+const posterTick = (on, change, text) => el("label", { class: "row small", style: "margin:4px 0; color:var(--text)" }, el("input", { type: "checkbox", checked: on, style: "width:auto", onchange: (e) => change(e.target.checked) }), text);
+const posterPage = { titles: null, lang: "he" };
+async function posterSamples() {
+  if (posterPage.titles?.lang === posterPage.lang) return posterPage.titles;
+  const language = posterPage.lang === "he" ? "he-IL" : "en-US", get = async (path) => (await tmdbGet(path, { language })).results.filter((x) => x.poster_path);
+  const [movies, shows, fresh, best] = await Promise.all([get("trending/movie/day"), get("trending/tv/day"), get("movie/now_playing"), get("movie/top_rated")]);
+  return (posterPage.titles = { lang: posterPage.lang, movies, shows, fresh, best });
 }
 
 async function renderPosters() {
-  const main = $("main"); main.replaceChildren(el("h1", {}, "Hebrew posters"));
-  main.append(await tmdbKeyBox(render));
-  const q = el("input", { id: "posterSearch", dir: "auto", placeholder: "Movie or show name, in Hebrew or English", style: "flex:1" }), found = el("div", { id: "posterHits" });
-  const go = () => run(async () => {
-    const term = q.value.trim(); if (!term) return;
-    found.replaceChildren(el("p", { class: "muted small loading" }, "Searching…"));
-    const o = await tmdbGet("search/multi", { query: term, language: "he-IL", include_adult: "false" }), hits = o.results.filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8);
-    found.replaceChildren(...(hits.length ? hits.map((x) => el("div", { class: "item", onclick: () => run(async () => { found.replaceChildren(); await openPosterTitle(x.media_type === "movie" ? "movie" : "series", x.id); }) },
-      el("span", { class: "row", dir: "auto" }, x.poster_path ? el("img", { src: posterOf(x.poster_path, "w92"), alt: "", style: "height:54px; border-radius:6px" }) : null, `${x.title || x.name} (${(x.release_date || x.first_air_date || "").slice(0, 4)})`), el("span", { class: "badge" }, x.media_type === "tv" ? "Show" : "Movie")))
-      : [el("p", { class: "muted small" }, "Nothing found.")]));
-  });
-  q.onkeydown = (e) => { if (e.key === "Enter") go(); };
-  main.append(el("div", { class: "row" }, q, el("button", { class: "primary", onclick: go }, "Find")), found, el("div", { id: "posterEditor" }), el("h3", {}, "Poster library"), el("div", { id: "posterLibrary" }, el("p", { class: "muted small loading" }, "Loading…")),
-    el("p", { class: "muted small", style: "margin-top:18px" }, "Artwork: TMDB, under its terms, for your own apps. This product uses the TMDB API but is not endorsed or certified by TMDB. Fonts: Google Fonts, Open Font License. Making a poster costs nothing; each takes about 0.2 to 0.4 MB of your Supabase storage."));
-  if (posterState.title) drawPosterEditor();
-  posterState.library = null; drawPosterLibrary();
+  const main = $("main"); main.replaceChildren(el("h1", {}, "Posters"), el("p", { class: "muted loading" }, "Loading…"));
+  let st; try { st = await loadSettings(); } catch (e) { return main.replaceChildren(el("h1", {}, "Posters"), el("p", { class: "note" }, msg(e))); }
+  if (tab !== "posters") return;
+  const ready = "poster_style" in st, style = posterStyleOf(st.poster_style), saved = { style: JSON.stringify(style), pattern: st.poster_pattern || "" };
+  const own = el("input", { id: "posterPattern", value: saved.pattern, dir: "ltr", placeholder: "Empty: BetterPosters. Or https://…/{imdb_id}…" });
+  const state = el("span", { class: "badge", id: "posterState" }), controls = el("div", { class: "posterControls" }), view = el("div", { id: "posterView" });
+  const save = el("button", { class: "primary", id: "posterSave", onclick: () => run(async () => {
+    const pattern = own.value.trim();
+    if (style.mode === "service" && pattern && (!pattern.startsWith("https://") || !/\{(imdb_id|tmdb_id)\}/.test(pattern))) throw new Error("The poster address must start with https:// and contain {imdb_id} or {tmdb_id}.");
+    await rest.update("nachos_settings", "id=eq.1", { poster_style: style, ...(style.mode === "service" ? { poster_pattern: pattern } : {}) });
+    if (settingsCache) { settingsCache.poster_style = style; if (style.mode === "service") settingsCache.poster_pattern = pattern; }
+    saved.style = JSON.stringify(style); saved.pattern = pattern; tell();
+  }, SAVED_SOON) }, "Use in every app");
+  const tell = () => { const same = JSON.stringify(style) === saved.style && (style.mode !== "service" || own.value.trim() === saved.pattern);
+    state.className = "badge " + (same ? "ok" : "warn"); state.textContent = same ? "What the apps use" : "Not saved yet"; save.disabled = !ready || (same && !!st.poster_style); };
+  const change = (values) => { Object.assign(style, values); drawControls(); drawView(); tell(); };
+  own.oninput = tell;
+
+  const choice = (label, value, options, set) => el("div", { class: "posterChoice" }, el("span", { class: "muted small" }, label), el("div", { class: "seg", role: "group", "aria-label": label },
+    ...options.map(([v, text]) => el("button", { type: "button", class: v === value ? "on" : "", "aria-pressed": String(v === value), onclick: () => set(v) }, text))));
+  const TAGS = { today: ["Place today", "#24 Today", "max", "Up to place", 1, 100, 1], new: ["New", "New", "days", "Days after release", 1, 365, 1], top: ["Top rated", "Top rated", "min", "From score", 1, 10, .1] };
+  const drawControls = () => {
+    controls.replaceChildren(choice("Posters", style.mode, [["design", "Nachos design"], ["plain", "Plain"], ["service", "Another service"]], (mode) => change({ mode })));
+    if (style.mode === "service") return void controls.append(own, el("p", { class: "muted small" }, "{imdb_id} or {tmdb_id} stands for the title, {lang} becomes he or en. With no address: BetterPosters in English, and TMDB's Hebrew poster in Hebrew."));
+    if (style.mode === "plain") return void controls.append(el("p", { class: "muted small" }, "TMDB's own posters with nothing on them."));
+    const order = style.tags.map((t) => t.type), rows = [...order, ...Object.keys(TAGS).filter((t) => !order.includes(t))];
+    controls.append(
+      el("h3", {}, "What a poster shows"),
+      el("div", { class: "row" }, posterTick(style.rating, (rating) => change({ rating }), "Score"), posterTick(style.genre, (genre) => change({ genre }), "Genre")),
+      el("p", { class: "muted small" }, "A poster gets one tag at most: the first one here that fits it."),
+      ...rows.map((type) => {
+        const [name, , key, hint, min, max, step] = TAGS[type], i = order.indexOf(type), t = style.tags[i];
+        const number = t ? el("input", { type: "number", min, max, step, value: t[key], "aria-label": `${name}: ${hint}`, style: "width:84px", onchange: (e) => { t[key] = Number(e.target.value); change({ tags: posterStyleOf({ tags: style.tags }).tags }); } }) : null;
+        return el("div", { class: "row posterTag" }, posterTick(!!t, (on) => change({ tags: on ? [...style.tags, ...posterStyleOf({ tags: [{ type }] }).tags] : style.tags.filter((o) => o.type !== type) }), name),
+          el("span", { class: "spacer" }), t ? el("span", { class: "muted small" }, hint) : null, number,
+          t && style.tags.length > 1 ? el("button", { type: "button", "aria-label": `${name} first`, title: "Check this one first", disabled: i === 0, onclick: () => change({ tags: [t, ...style.tags.filter((o) => o !== t)] }) }, "↑") : null);
+      }),
+      el("h3", {}, "How it looks"),
+      choice("Genre and score", style.place, [["under", "Under the poster"], ["over", "On the poster"]], (place) => change({ place })),
+      el("p", { class: "muted small" }, style.place === "under" ? "The whole poster stays visible; the line sits on a strip that continues its colours." : "Closest to BetterPosters. On some posters the line can cover part of the title or the credits."),
+      choice("Tag", style.tagPlace, [["center", "Middle"], ["start", "Corner"]], (tagPlace) => change({ tagPlace })),
+      choice("Colour", style.color, [["art", "From the poster"], ["dark", "Dark"], ["accent", "One colour"]], (color) => change({ color })),
+      style.color === "accent" ? el("div", { class: "posterChoice" }, el("span", { class: "muted small" }, "The colour"), el("input", { type: "color", value: style.accent, "aria-label": "The colour", style: "width:64px; padding:2px; height:36px", onchange: (e) => change({ accent: e.target.value }) })) : "",
+      style.place === "under" ? "" : el("div", { class: "posterChoice" }, el("span", { class: "muted small" }, "Depth of the fade"), el("input", { type: "range", min: 40, max: 100, value: style.strength, "aria-label": "Depth of the fade", onchange: (e) => change({ strength: Number(e.target.value) }) })),
+      el("button", { type: "button", onclick: () => change(posterStyleOf(null)) }, "Back to the original design"));
+  };
+  let turn = 0;
+  const drawView = async () => {
+    const mine = ++turn;
+    try {
+      const t = await posterSamples(); if (mine !== turn) return;
+      const he = posterPage.lang === "he", places = new Map([...t.movies.map((x, i) => ["m" + x.id, i + 1]), ...t.shows.map((x, i) => ["t" + x.id, i + 1])]);
+      const row = (title, list, kind, numbered) => el("section", {}, el("h3", { dir: he ? "rtl" : "ltr" }, title), el("div", { class: "np-row", dir: he ? "rtl" : "ltr" },
+        ...list.slice(0, 10).map((x, i) => designedPoster(style, x, { he, place: places.get(kind + x.id), number: numbered ? i + 1 : 0 }))));
+      view.replaceChildren(row(he ? "הסרטים הכי נצפים היום" : "Most watched movies today", t.movies, "m"), row(he ? "הסדרות הכי נצפות היום" : "Most watched shows today", t.shows, "t"),
+        row(he ? "חדש בקולנוע" : "New in theaters", t.fresh, "m"), row(he ? "שורה עם מספרים (Home screen)" : "A row with numbers (Home screen)", t.best, "m", true));
+    } catch (e) { if (mine === turn) view.replaceChildren(el("p", { class: "note" }, msg(e))); }
+  };
+  const lang = el("div", { class: "seg", role: "group", "aria-label": "Language of the preview" });
+  const drawLang = () => lang.replaceChildren(...[["he", "עברית"], ["en", "English"]].map(([v, text]) => el("button", { type: "button", class: posterPage.lang === v ? "on" : "", "aria-pressed": String(posterPage.lang === v), onclick: () => { posterPage.lang = v; drawLang(); drawView(); } }, text)));
+  const older = el("div", { id: "posterOlder" });
+  main.replaceChildren(el("div", { class: "row" }, el("h1", {}, "Posters"), state, el("span", { class: "spacer" }), lang, save),
+    ready ? "" : el("p", { class: "note" }, "The poster design needs the latest 01_nachos_schema.sql. Run it in Supabase, then open this page again."),
+    el("p", { class: "muted small" }, "One design for every poster, on iPhone, Apple TV and Android TV. TMDB's own poster and its title stay exactly as they are; this is drawn on top."),
+    await tmdbKeyBox(render), el("div", { class: "posterPage" }, controls, view), older,
+    el("p", { class: "muted small", style: "margin-top:18px" }, "Posters and scores: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB."));
+  drawControls(); drawLang(); drawView(); tell(); olderPosters(older);
+}
+
+/** Posters made one by one in version 28. The design above replaced them; the files stay until deleted here. */
+const POSTER_BUCKET = "nachos-posters";
+async function olderPosters(box) {
+  const list = await rest.get("nachos_posters", "order=created_at.desc&limit=500").catch(() => []);
+  if (!list.length) return box.replaceChildren();
+  box.replaceChildren(el("details", { class: "group" }, el("summary", {}, `Posters you made one by one (${list.length})`),
+    el("p", { class: "muted small" }, "From the previous version. They show only when Posters is set to Another service. Nothing is deleted unless you do it here."),
+    el("div", { class: "posterGrid" }, ...list.map((p) => el("figure", {}, el("img", { src: `${cfg.url}/storage/v1/object/public/${POSTER_BUCKET}/${p.path}`, alt: p.title, loading: "lazy" }), el("figcaption", {}, el("b", { dir: "auto" }, p.title),
+      el("button", { class: "danger", onclick: () => run(async () => {
+        if (!confirm(`Delete this poster of "${p.title}" for good?`)) return;
+        await rest.remove("nachos_posters", `id=eq.${p.id}`);
+        await request("DELETE", `/storage/v1/object/${POSTER_BUCKET}/${p.path}`).catch(() => undefined);
+        await olderPosters(box);
+      }) }, "Delete")))))));
 }
 
 // ───────────── Subtitles ─────────────
