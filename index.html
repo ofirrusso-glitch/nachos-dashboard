@@ -142,7 +142,7 @@ const MESSAGES = {
   translation_not_configured: "The subtitles function has no GEMINI_API_KEY secret (Edge Functions → subtitles → Secrets).",
   translation_key_invalid: "Gemini refused the key: check GEMINI_API_KEY (aistudio.google.com → API keys) and that the Generative Language API is allowed for it.",
   translation_model_unavailable: "None of the Gemini models answered. Set NACHOS_AI_MODEL to a current model name (e.g. gemini-2.5-flash).",
-  translation_busy: "Gemini's free limit is busy right now; try again in a minute.", server_not_configured: "The server function is missing its keys.",
+  server_not_configured: "The server function is missing its keys.",
   // #8 Every error the two functions can return, in plain words.
   account_disabled: "This account is turned off.", not_allowed: "This account or TV isn't allowed (turned off, or signed out in People).",
   not_signed_in: "Your sign-in ended. Sign in again.", too_many_attempts: "Too many tries. Wait 15 minutes and try again.",
@@ -154,6 +154,17 @@ const MESSAGES = {
   provider_not_configured: "That subtitle site has no key set (Edge Functions → subtitles → Secrets).",
   source_too_big: "The subtitle is too long to translate.", source_unusable: "No usable Arabic or English subtitle was found to translate from.",
   translation_failed: "The AI translation didn't come out right. Try again later.",
+  translation_quota: "Google's free daily allowance for AI translation is used up. It starts again at midnight Pacific time (about 10:00 in Israel). The part already translated is kept.",
+  translation_incomplete: "The AI left too much of the subtitle untranslated, so it isn't shown to anyone. Try again later.",
+  translation_slow: "The AI answered too slowly. Try again: the part already translated is kept.",
+  translation_busy: "Google asked to slow down. Try again in a minute: the part already translated is kept.",
+  telegram_not_configured: "Save the api_id and api_hash first.", telegram_signed_out: "The server isn't signed in to Telegram.",
+  telegram_password_needed: "This Telegram account has two-step verification. Type its password in the box, then press Sign in and scan again.",
+  telegram_password_wrong: "Telegram refused the two-step verification password.", PASSWORD_HASH_INVALID: "Telegram refused the two-step verification password.",
+  telegram_login_expired: "Nobody scanned the code in time. Press Sign in for a new one.",
+  telegram_unreachable: "Telegram didn't answer. Try again in a minute.", telegram_slow: "Telegram answered too slowly. Try again.",
+  telegram_busy: "Another Telegram search is running. Try again in a moment.", telegram_failed: "Telegram returned an error. The function's log in Supabase has its name.",
+  API_ID_INVALID: "Telegram doesn't know this api_id and api_hash. Copy both again from my.telegram.org.",
   server_error: "Something went wrong on the server. Try again.", server_login_rejected: "The media server refused the saved user name or password.",
   server_redirects: "The media server address redirects; use the final address.", server_unreachable: "The media server can't be reached from the internet.",
   unknown_action: "The deployed function is older than this dashboard. Redeploy it (Settings shows which).",
@@ -299,7 +310,7 @@ function render() {
     side.append(el("p", { class: "muted small" }, "The Home screen every TV shows: rows, their order, names and contents, and the collections between them. Work on a draft, preview it, then publish it to everyone."));
     renderHome();
   } else if (tab === "subtitles") {
-    side.append(el("p", { class: "muted small" }, "Pick a movie or an episode, compare subtitles from every provider with how well each matches the video, preview them, and add your own. A default subtitle is picked first on every TV."));
+    side.append(el("p", { class: "muted small" }, "Pick a movie or an episode, compare subtitles from every provider with how well each matches the video, preview them, and add your own. A default subtitle is picked first on every device."));
     renderSubtitles();
   } else if (tab === "settings") {
     side.append(el("p", { class: "muted small" }, "Keys and options for every app, grouped by what they're for. Open a group to change it."));
@@ -592,7 +603,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v24.1";
+const DASHBOARD_VERSION = "v25";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -604,7 +615,8 @@ async function loadSettings() {
 }
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
-const EXPECTED_FUNCTIONS = "v24";
+// (nachos didn't change in v25.)
+const EXPECTED_FUNCTIONS = { nachos: "v24", subtitles: "v25", telegram: "v25" };
 function functionsBox() {
   const box = el("div", { class: "row" });
   const one = async (name) => {
@@ -612,7 +624,7 @@ function functionsBox() {
     box.append(badge);
     try {
       const r = await request("POST", `/functions/v1/${name}`, { action: "version" });
-      const ok = r?.version === EXPECTED_FUNCTIONS;
+      const ok = r?.version === EXPECTED_FUNCTIONS[name];
       badge.className = "badge " + (ok ? "ok" : "warn");
       badge.textContent = ok ? `${name}: up to date (${r.version})` : `${name}: ${r?.version || "old version"}. Redeploy it from the latest backend zip.`;
     } catch (e) {
@@ -620,7 +632,7 @@ function functionsBox() {
       badge.textContent = e.message === "unknown_action" ? `${name}: old version. Redeploy it from the latest backend zip.` : `${name}: not reachable (${msg(e)})`;
     }
   };
-  one("nachos"); one("subtitles");
+  one("nachos"); one("subtitles"); one("telegram");
   return box;
 }
 
@@ -663,16 +675,16 @@ async function renderSettings() {
     el("div", { class: "row" }, el("button", { class: "primary", onclick: () => addAddonToEveryone("Israel TV", ISRAEL_TV_ADDON) }, "Add to everyone"),
       el("span", { class: "muted small" }, ISRAEL_TV_ADDON)));
   main.append(el("h3", {}, "Hebrew AI subtitles"),
-    el("p", { class: "muted small" }, "When a title has no Hebrew subtitle, the apps translate an English one with Google Gemini (the GEMINI_API_KEY secret of the subtitles function). Check here that the key works."),
+    el("p", { class: "muted small" }, "When a title has no Hebrew subtitle, the apps translate an English one with Google Gemini (the GEMINI_API_KEY secret of the subtitles function). This button only checks that the key works, with a few lines. To try a real translation, from the search to the finished subtitle, open the Subtitles tab, choose a title and press \"Check subtitles\"."),
     el("div", { class: "row" }, el("button", { onclick: () => run(async () => {
       const r = await request("POST", "/functions/v1/subtitles", { action: "admin_check_translation" });
-      toast(r.lines ? `Translation works (${r.lines} of ${r.of} test lines): "${r.sample}"` : `Translation works: "${r.sample}"`);
-    }) }, "Test translation")));
+      toast(`The key works${r.model ? ` (${r.model})` : ""}${r.lines ? `, ${r.lines} of ${r.of} test lines` : ""}: "${r.sample}"`);
+    }) }, "Test the key")));
   const tgId = el("input", { value: st.telegram_api_id || "", placeholder: "api_id (numbers)", autocomplete: "off", inputmode: "numeric" });
   const tgHash = el("input", { value: st.telegram_api_hash || "", placeholder: "api_hash", autocomplete: "off" });
   const tgChannels = el("textarea", { rows: 3, placeholder: "Public subtitle channels, e.g. @channel_one, t.me/channel_two" }, st.telegram_sub_channels || "");
-  main.append(el("h3", {}, "Telegram subtitles (on the TVs)"),
-    el("p", { class: "muted small" }, "Each TV signs in to your Telegram account with a QR code (Settings → Nachos account → Telegram subtitles) and searches these channels, and the chats the account is in, for subtitle files. Nothing goes through a server. Get the api_id and api_hash at my.telegram.org → API development tools (the same ones StreamGram uses). They are sent to every app, like the TMDB key: they identify the app to Telegram, they are not a login."),
+  main.append(el("h3", {}, "Telegram subtitles"),
+    el("p", { class: "muted small" }, "Subtitle files are searched for in these channels, and in the chats the Telegram account is in. Get the api_id and api_hash at my.telegram.org → API development tools (the same ones StreamGram uses). They are sent to every app, like the TMDB key: they identify the app to Telegram, they are not a login."),
     el("label", {}, "Telegram api_id", tgId), el("label", {}, "Telegram api_hash", tgHash),
     el("label", {}, "Subtitle channels", tgChannels),
     el("div", { class: "row" }, el("button", { class: "primary", onclick: () => run(async () => {
@@ -681,7 +693,8 @@ async function renderSettings() {
       if (hash && !/^[0-9a-fA-F]{32}$/.test(hash)) throw new Error("The api_hash is exactly 32 characters (0–9 and a–f), as shown on my.telegram.org.");
       if ((id && !hash) || (!id && hash)) throw new Error("Fill in both the api_id and the api_hash (or neither).");
       await rest.update("nachos_settings", "id=eq.1", { telegram_api_id: id, telegram_api_hash: hash, telegram_sub_channels: tgChannels.value.trim().slice(0, 2000) });
-    }, "Saved. TVs pick it up within minutes.") }, "Save")));
+    }, "Saved. TVs pick it up within minutes.") }, "Save")),
+    telegramServerBox());
 
   main.append(el("h3", {}, "Profile pictures"), avatarsBox(st));
   main.append(el("h3", {}, "Telegram (StreamGram)"), streamgramBox());
@@ -946,6 +959,33 @@ async function drawPreview(box) {
 let subsTitle = null; // { imdb, name, year, tmdb, media, season, episode, runtimeMs }
 const subsFn = (action, args = {}) => request("POST", "/functions/v1/subtitles", { action, ...args });
 const LANG_NAMES = { he: "Hebrew", en: "English", ar: "Arabic" };
+const AUDIO_LANGUAGES = [["en", "English"], ["he", "Hebrew"], ["ar", "Arabic"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["it", "Italian"], ["ru", "Russian"], ["tr", "Turkish"], ["ja", "Japanese"], ["ko", "Korean"], ["hi", "Hindi"]];
+const REASONS = { same_file: "made for this exact file", same_episode: "right episode", other_episode: "another episode", same_group: "same release group", other_group: "other release group",
+  same_source: "same source", other_source: "other source", same_resolution: "same resolution", other_resolution: "other resolution", same_year: "right year", other_year: "other year",
+  other_cut: "another cut of the film", other_audio: "made for another spoken language", forced_only: "foreign parts only", no_release_name: "no release name" };
+const PREVIEW_PROBLEMS = { too_few_lines: "too few lines", sound_descriptions: "mostly sound descriptions (hearing impaired)", broken_characters: "broken characters", audio_description: "audio description", wrong_length: "running time doesn't match the video" };
+const PROVIDER_OFF = { OPENSUBTITLES_API_KEY: "no API key saved", SUBDL_API_KEY: "no API key saved", telegram_not_configured: "no api_id and api_hash in Settings",
+  telegram_signed_out: "the server isn't signed in (Settings → Telegram subtitles)", "KTUVIT_EMAIL, KTUVIT_PASSWORD_HASH": "no account saved" };
+
+/** What each provider answered: found, nothing, not set up or failed are four different things. */
+function providersTable(r) {
+  const rows = Object.entries(r.providers).filter(([k]) => k !== "cache").map(([name, v]) => {
+    const own = r.results.filter((x) => x.provider === (name === "AI" ? "Nachos AI" : name));
+    const languages = ["he", "en", "ar"].map((l) => [l, own.filter((x) => x.lang === l).length]).filter(([, c]) => c).map(([l, c]) => `${LANG_NAMES[l]} ${c}`).join(", ");
+    const n = Number(/^ok (\d+)/.exec(v)?.[1] ?? -1), extra = /\(live search: (.*)\)$/.exec(v)?.[1];
+    const why = (x) => PROVIDER_OFF[x] || MESSAGES[x] || x;
+    const [kind, text, detail] = v.startsWith("off: ") ? ["", "Not set up", why(v.slice(5))]
+      : v.startsWith("error: ") ? ["off", "Failed", why(v.slice(7))]
+      : n > 0 ? ["ok", `Found ${n}`, languages || "none in these languages"] : ["warn", "Nothing found", "it answered, with no subtitle for this title"];
+    return el("tr", {}, el("td", {}, name === "AI" ? "AI translations already made" : name === "Library" ? "Your own subtitles" : name), el("td", {}, el("span", { class: "badge " + kind }, text)),
+      el("td", { class: "muted small" }, detail, extra ? `. Live search: ${why(extra.replace(/^(off|error): /, ""))}` : ""));
+  });
+  const channels = r.telegram?.channels || [];
+  return el("div", {}, el("h3", {}, "Providers"), el("table", { id: "subsProviders" }, el("tr", {}, el("th", {}, "Provider"), el("th", {}, "Answer"), el("th", {}, "Details")), ...rows),
+    channels.length ? el("details", { class: "group" }, el("summary", {}, "Telegram, channel by channel"),
+      el("table", {}, el("tr", {}, el("th", {}, "Channel"), el("th", {}, "Files with these words"), el("th", {}, "Subtitles for this title"), el("th", {}, "")),
+        ...channels.map((c) => el("tr", {}, el("td", {}, c.name === "all chats" ? "Every chat the account is in" : c.name), el("td", {}, c.seen), el("td", {}, c.found), el("td", { class: "small" }, c.error || ""))))) : null);
+}
 
 async function renderSubtitles() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Subtitles"));
@@ -994,8 +1034,10 @@ function drawSubsTitle() {
     episode.onchange = () => { t.episode = Number(episode.value); drawSubsTitle(); };
     box.append(el("div", { class: "grid2" }, el("label", {}, "Season", season), el("label", {}, "Episode", episode)));
   }
-  const filename = el("input", { placeholder: "Video file name (optional, for the match %): e.g. Movie.2024.1080p.WEB-DL.x264-GROUP.mkv" });
+  const filename = el("input", { placeholder: "e.g. Movie.2024.1080p.WEB-DL.x264-GROUP.mkv" });
   const langs = el("select", {}, el("option", { value: "he,en,ar" }, "Hebrew, English, Arabic"), el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English"), el("option", { value: "ar" }, "Arabic"));
+  const audio = el("select", {}, el("option", { value: "" }, "Not known"), ...AUDIO_LANGUAGES.map(([v, n]) => el("option", { value: v }, n)));
+  const inside = el("select", {}, el("option", { value: "" }, "None, or not known"), el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English"), el("option", { value: "he,en" }, "Hebrew and English"));
   const results = el("div");
   const lib = el("div");
   const where = () => ({ imdb: t.imdb, season: t.season, episode: t.episode });
@@ -1011,30 +1053,84 @@ function drawSubsTitle() {
           el("button", { class: "danger", onclick: () => run(async () => { if (!confirm("Delete this subtitle?")) return; await subsFn("admin_library_delete", { id: x.id }); await loadLibrary(); }, "Deleted.") }, "Delete"))))))
       : el("p", { class: "muted small" }, "None yet. Upload one, or add one from the search below."));
   };
+  const providersBox = el("div"), aiBox = el("div", { id: "subsAi" });
+  const asked = () => ({ ...where(), filename: filename.value.trim() || undefined, title: t.name, year: t.year ? Number(t.year) : undefined, languages: langs.value.split(","),
+    audioLanguage: audio.value || undefined, embedded: inside.value ? inside.value.split(",") : undefined });
+  const drawResults = (r) => {
+    providersBox.replaceChildren(providersTable(r));
+    // The apps show the first one of each language, and go down the list with "Try another subtitle".
+    const firsts = new Set(["he", "en", "ar"].map((l) => r.results.find((x) => x.lang === l && !x.limited)?.id));
+    const badge = (kind, text) => el("span", { class: "badge " + kind, style: "margin-inline-start:6px" }, text);
+    results.replaceChildren(el("h3", {}, `Results (${r.results.length}), best first`), r.results.length ? el("table", { id: "subsResults" }, el("tr", {}, el("th", {}, "Match"), el("th", {}, "Release / file"), el("th", {}, "Language"), el("th", {}, "Provider"), el("th", {}, "")),
+      ...r.results.map((x) => el("tr", {},
+        el("td", {}, el("span", { class: "badge " + (x.match >= 80 ? "ok" : x.match >= 50 ? "warn" : "off") }, `${x.match}%`)),
+        el("td", {}, x.release || "(no name)",
+          firsts.has(x.id) ? badge("ok", `First in ${LANG_NAMES[x.lang] || x.lang}`) : null,
+          x.default ? badge("ok", "Your default") : null,
+          x.picked ? badge("ok", "Someone found it good for this file") : null,
+          x.ai ? badge("warn", "AI translation") : x.machine ? badge("off", "Machine translated") : null,
+          x.hearingImpaired ? badge("", "Hearing impaired / AD") : null,
+          x.reportedOutOfSync ? badge("off", "Reported out of sync") : null,
+          x.limited ? badge("off", "Found by one home's TV: only that home sees it") : null,
+          x.matchReasons?.length ? el("div", { class: "muted small" }, x.matchReasons.map((c) => REASONS[c] || c).join(" · ")) : null),
+        el("td", {}, LANG_NAMES[x.lang] || x.lang), el("td", {}, x.provider),
+        el("td", {}, el("div", { class: "row" },
+          el("button", { onclick: () => previewSub(x.id) }, "Preview"),
+          x.id.startsWith("lib:") ? null : el("button", { onclick: () => run(async () => {
+            await subsFn("admin_library_add", { ...where(), from: x.id, lang: x.lang, label: `${x.provider} · ${x.release}`.slice(0, 300), makeDefault: true });
+            await loadLibrary();
+          }, "Added and made the default on every device.") }, "Use as default"))))))
+      : el("p", { class: "muted small" }, "No provider has a subtitle in these languages."));
+  };
+  const alive = () => subsTitle === t && document.body.contains(aiBox);
+  // The apps' own translation, one call after another, and then read back the way a player gets it.
+  const translateNow = async (source) => {
+    const say = (kind, ...kids) => aiBox.replaceChildren(el("div", { class: kind }, ...kids));
+    say("card", el("b", {}, "AI translation to Hebrew"), el("p", { class: "small" }, "Starting…"));
+    try {
+      let r, best = -1, still = 0;
+      while (true) {
+        r = await subsFn("admin_translate", { ...where(), type: t.media === "tv" ? "series" : "movie", source: source || undefined, title: t.name, year: t.year ? Number(t.year) : undefined, filename: filename.value.trim() || undefined, durationMs: t.runtimeMs || undefined });
+        if (!alive()) return;
+        if (r.status === "done") break;
+        still = r.done > best ? 0 : still + 1; best = Math.max(best, r.done || 0);
+        if (still > 20) throw new Error("translation_slow");
+        say("card", el("b", {}, "AI translation to Hebrew"), el("p", { class: "small" }, r.status === "waiting" ? "A device is already translating this one; waiting for it…" : `Translated ${r.done} of ${r.total} parts…`), el("progress", { max: r.total, value: r.done || 0, style: "width:100%" }));
+        if (r.status === "waiting" || still) await new Promise((ok) => setTimeout(ok, 3000));
+      }
+      const p = await subsFn("admin_preview", { id: r.file, season: t.season, episode: t.episode, durationMs: t.runtimeMs || undefined });
+      if (!alive()) return;
+      const good = p.total > 0 && p.hebrewLines >= 80 && !["too_few_lines", "broken_characters", "wrong_length"].includes(p.problem);
+      say(good ? "card" : "note", el("b", {}, good ? "AI translation is ready, and was read back the way a player gets it" : "The AI translation finished, but the file has a problem"),
+        el("p", { class: "small" }, `${p.total} lines, ${p.hebrewLines}% in Hebrew, ${p.firstStart} → ${p.lastEnd}${p.coverage != null ? `, covers ${p.coverage}% of the running time` : ""}${p.problem ? ` (${PREVIEW_PROBLEMS[p.problem] || p.problem})` : ""}. It is in the list below.`),
+        el("button", { onclick: () => previewSub(r.file) }, "Preview"));
+      const again = await subsFn("admin_search", { ...asked(), fresh: false });
+      if (alive()) drawResults(again);
+    } catch (e) {
+      if (alive()) say("note", el("b", {}, "AI translation failed"), el("p", { class: "small" }, msg(e)), el("button", { onclick: () => translateNow(source) }, "Try again"));
+    }
+    if (alive()) loadLog();
+  };
   const search = async () => {
+    aiBox.replaceChildren(); providersBox.replaceChildren();
     results.replaceChildren(el("p", { class: "muted small" }, "Searching every provider…"));
-    const r = await subsFn("admin_search", { ...where(), filename: filename.value.trim() || undefined, title: t.name, year: t.year ? Number(t.year) : undefined, languages: langs.value.split(",") })
-      .catch((e) => { toast(msg(e), true); return null; });
+    const r = await subsFn("admin_search", asked()).catch((e) => { toast(msg(e), true); return null; });
+    if (!alive()) return;
     if (!r) { results.replaceChildren(); return; }
-    const rows = r.results;
-    results.replaceChildren(
-      el("p", { class: "muted small" }, Object.entries(r.providers).map(([k, v]) => `${k}: ${v}`).join(" · ")),
-      rows.length ? el("table", {}, el("tr", {}, el("th", {}, "Match"), el("th", {}, "Release / file"), el("th", {}, "Language"), el("th", {}, "Provider"), el("th", {}, "Format"), el("th", {}, "")),
-        ...rows.map((x) => el("tr", {},
-          el("td", {}, el("span", { class: "badge " + (x.match >= 80 ? "ok" : x.match >= 50 ? "warn" : "off") }, `${x.match}%`)),
-          el("td", {}, x.release || "(no name)",
-            x.hearingImpaired ? el("span", { class: "badge", style: "margin-inline-start:6px" }, "Hearing impaired / AD") : null,
-            x.machine ? el("span", { class: "badge off", style: "margin-inline-start:6px" }, "Machine translated") : null,
-            x.reportedOutOfSync ? el("span", { class: "badge off", style: "margin-inline-start:6px" }, "Reported out of sync") : null,
-            x.default ? el("span", { class: "badge ok", style: "margin-inline-start:6px" }, "Default") : null),
-          el("td", {}, LANG_NAMES[x.lang] || x.lang), el("td", {}, x.provider), el("td", { class: "muted small" }, x.format),
-          el("td", {}, el("div", { class: "row" },
-            el("button", { onclick: () => previewSub(x.id) }, "Preview"),
-            x.id.startsWith("lib:") ? null : el("button", { onclick: () => run(async () => {
-              await subsFn("admin_library_add", { ...where(), from: x.id, lang: x.lang, label: `${x.provider} · ${x.release}`.slice(0, 300), makeDefault: true });
-              await loadLibrary();
-            }, "Added and made the default on every TV.") }, "Use as default"))))))
-        : el("p", { class: "muted small" }, "No subtitles found."));
+    drawResults(r);
+    if (!langs.value.includes("he")) return;
+    if (r.results.some((x) => x.ai)) return;
+    if (r.needsTranslation) return translateNow(r.translateFrom);
+    aiBox.replaceChildren(el("div", { class: "card" }, el("p", { class: "small", style: "margin-top:0" }, inside.value.includes("he") ? "The video has Hebrew subtitles in it, so the apps don't translate." : "There is a Hebrew subtitle, so the apps don't translate this one."),
+      el("button", { onclick: () => translateNow(r.results.find((x) => x.lang === "en" && !x.limited && !x.ai)?.id) }, "Translate it anyway, to test")));
+  };
+  const log = el("div");
+  const loadLog = async () => {
+    const r = await subsFn("admin_translation_log").catch(() => ({ items: [] }));
+    log.replaceChildren(r.items.length ? el("table", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, "Title"), el("th", {}, "Result"), el("th", {}, "Model")),
+      ...r.items.map((x) => el("tr", {}, el("td", { class: "small" }, new Date(x.at).toLocaleString()), el("td", { class: "small" }, `${x.imdb || "?"}${x.season != null ? ` S${x.season}E${x.episode}` : ""}${x.from_dashboard ? " (from here)" : ""}`),
+        el("td", {}, x.code === "done" ? el("span", { class: "badge ok" }, "Finished") : el("span", { class: "small" }, `${MESSAGES[x.code] || x.code}${x.total ? ` (${x.done} of ${x.total} parts)` : ""}`)), el("td", { class: "muted small" }, x.model || ""))))
+      : el("p", { class: "muted small" }, "None yet."));
   };
   const file = el("input", { type: "file", accept: ".srt,.vtt,.ass,.ssa,text/plain" });
   const upLang = el("select", {}, el("option", { value: "he" }, "Hebrew"), el("option", { value: "en" }, "English"), el("option", { value: "ar" }, "Arabic"));
@@ -1053,10 +1149,13 @@ function drawSubsTitle() {
     el("div", { class: "card" }, el("b", {}, "Upload a subtitle"),
       el("div", { class: "grid3" }, el("label", {}, "File (SRT, VTT, ASS)", file), el("label", {}, "Language", upLang), el("label", {}, "Name", upName)),
       el("div", { class: "row", style: "margin-top:8px" }, el("label", { style: "display:flex; gap:6px; align-items:center; margin:0" }, upDefault, "Make it the default on every TV"), el("span", { class: "spacer" }), el("button", { class: "primary", onclick: upload }, "Upload"))),
-    el("h3", {}, "Search online"),
-    el("div", { class: "grid2" }, el("label", {}, "Languages", langs), el("label", {}, "Video file name", filename)),
-    el("div", { class: "row", style: "margin-top:8px" }, el("button", { class: "primary", onclick: search }, "Search subtitles")),
-    results, el("div", { id: "subsPreview" }));
+    el("h3", {}, "Check subtitles"),
+    el("p", { class: "muted small" }, "The same search, ranking and AI translation the apps use, on the same server. Fill in what the app knows about the video and the order below is the order it gets: it shows the first one in the viewer's language, and \"Try another subtitle\" goes down the list. With no Hebrew subtitle anywhere, the AI translation starts by itself (a movie uses about 10 of the day's free requests)."),
+    el("div", { class: "grid2" }, el("label", {}, "Video file name", filename), el("label", {}, "Languages", langs), el("label", {}, "Spoken language of the video", audio), el("label", {}, "Subtitles already in the video", inside)),
+    el("div", { class: "row", style: "margin-top:8px" }, el("button", { class: "primary", onclick: search }, "Check subtitles")),
+    providersBox, aiBox, results, el("div", { id: "subsPreview" }),
+    el("details", { class: "group" }, el("summary", {}, "Latest AI translations, on every device"), log));
+  loadLog();
   loadLibrary();
 }
 
@@ -1065,15 +1164,133 @@ async function previewSub(id) {
   box.replaceChildren(el("p", { class: "muted small" }, "Loading the subtitle…"));
   const p = await subsFn("admin_preview", { id, season: t.season, episode: t.episode, durationMs: t.runtimeMs || undefined }).catch((e) => { toast(msg(e), true); return null; });
   if (!p) { box.replaceChildren(); return; }
-  const PROBLEMS = { too_few_lines: "Too few lines", sound_descriptions: "Mostly sound descriptions (hearing impaired)", broken_characters: "Broken characters", audio_description: "Audio description", wrong_length: "Running time doesn't match the video" };
   box.replaceChildren(el("div", { class: "card" },
     el("div", { class: "row" }, el("b", {}, "Preview"), el("span", { class: "spacer" }), el("button", { onclick: () => box.replaceChildren() }, "Close")),
     el("p", { class: "small" }, `${p.total} lines · ${p.firstStart} → ${p.lastEnd}` +
       (p.coverage != null ? ` · covers ${p.coverage}% of the ${t.media === "tv" ? "episode" : "movie"}'s running time` : "") +
       (p.soundDescriptions ? ` · ${p.soundDescriptions}% sound descriptions` : "")),
-    p.problem ? el("div", { class: "note" }, "Check before using: " + (PROBLEMS[p.problem] || p.problem)) : el("p", { class: "small", style: "color:var(--ok)" }, "Looks like a clean dialogue subtitle that fits the running time."),
+    p.problem ? el("div", { class: "note" }, "Check before using: " + (PREVIEW_PROBLEMS[p.problem] || p.problem)) : el("p", { class: "small", style: "color:var(--ok)" }, "Looks like a clean dialogue subtitle that fits the running time."),
     el("pre", { class: "subPre" }, p.first.map((c) => `${c.start} → ${c.end}\n${c.text}`).join("\n\n"), "\n\n…\n\n", p.last.map((c) => `${c.start} → ${c.end}\n${c.text}`).join("\n\n"))));
   box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** Signs the server in to Telegram, so every device gets its subtitles without signing in itself. */
+function telegramServerBox() {
+  const box = el("div", { class: "card", id: "tgServer" });
+  const state = el("div"), code = el("div"), pass = el("input", { type: "password", placeholder: "Only if the account has two-step verification", autocomplete: "off" });
+  const call = (action, args = {}) => request("POST", "/functions/v1/telegram", { action, ...args });
+  const show = async () => {
+    state.replaceChildren(el("p", { class: "muted small" }, "Asking Telegram…"));
+    try {
+      const r = await call("status");
+      state.replaceChildren(...[
+        el("p", {}, r.signedIn ? el("span", { class: "badge ok" }, `Signed in as ${r.account || "Telegram"}`) : el("span", { class: "badge off" }, "Not signed in: iPhone, iPad and Apple TV get no Telegram subtitles")),
+        r.signedIn && r.channels.length ? el("table", {}, el("tr", {}, el("th", {}, "Channel"), el("th", {}, "Opens?"), el("th", {}, "Subtitles in its last 100 files")),
+          ...r.channels.map((c) => el("tr", {}, el("td", {}, "@" + c.name), el("td", {}, c.ok ? el("span", { class: "badge ok" }, "Yes") : el("span", { class: "badge off" }, `No (${c.error})`)), el("td", {}, c.ok ? c.files : "")))) : null,
+        r.signedIn && !r.channels.length ? el("p", { class: "muted small" }, "No channels are listed above, so only the chats this account is in are searched.") : null,
+        r.notOpened?.length ? el("div", { class: "note" }, `Private invite links can't be opened by name: ${r.notOpened.join(", ")}. Join the channel with this Telegram account instead: the chats it is in are searched too.`) : null].filter(Boolean));
+    } catch (e) { state.replaceChildren(el("p", { class: "badge off" }, e.message === "not_found" ? "The telegram function isn't deployed yet." : msg(e))); }
+  };
+  const signIn = async () => {
+    code.replaceChildren(el("p", { class: "muted small" }, "Getting a code from Telegram…"));
+    try {
+      await refreshIfNeeded();
+      const r = await fetch(cfg.url + "/functions/v1/telegram", { method: "POST", headers: { apikey: cfg.key, Authorization: `Bearer ${auth.access}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login", password: pass.value || undefined }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      let rest = "", last = null;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        rest += value;
+        const lines = rest.split("\n"); rest = lines.pop();
+        for (const line of lines.filter(Boolean)) {
+          last = JSON.parse(line);
+          if (last.qr) code.replaceChildren(qrPicture(last.qr), el("p", { class: "small" }, "On your phone: Telegram → Settings → Devices → Link Desktop Device, and point it at this code. After scanning, wait up to half a minute."));
+        }
+      }
+      if (!last?.done) throw new Error(last?.error || "telegram_login_expired");
+      code.replaceChildren(); pass.value = "";
+      toast(`Signed in to Telegram as ${last.name}.`);
+      await show();
+    } catch (e) { code.replaceChildren(el("div", { class: "note" }, msg(e))); }
+  };
+  box.append(el("b", {}, "Telegram for every device"),
+    el("p", { class: "muted small" }, "Sign in once here and the server does the searching for iPhone, iPad, Apple TV and Android. The sign-in is kept encrypted in your Supabase project (Vault) and only reads. It can open everything that account can, so an account used only for subtitles is the safer choice. You can end it here, or on the phone under Devices (\"Nachos subtitles\")."),
+    state, el("label", {}, "Two-step verification password", pass), code,
+    el("div", { class: "row", style: "margin-top:8px" }, el("button", { class: "primary", onclick: (e) => { e.target.disabled = true; signIn().finally(() => { e.target.disabled = false; }); } }, "Sign in with a QR code"),
+      el("button", { onclick: show }, "Check Telegram"),
+      el("button", { class: "danger", onclick: () => run(async () => { if (!confirm("Sign the server out of Telegram?")) return; await call("logout"); await show(); }, "Signed out.") }, "Sign out")));
+  show();
+  return box;
+}
+
+/** A QR code (byte mode, error correction L, up to 134 characters) as a picture. */
+function qrPicture(text) {
+  const m = qrMatrix(text), n = m.length;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${n + 8} ${n + 8}`); svg.setAttribute("class", "qr"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Telegram sign-in QR code");
+  svg.setAttribute("style", "width:240px;height:240px;background:#fff;border-radius:8px;display:block;margin:10px 0"); svg.setAttribute("shape-rendering", "crispEdges");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", m.flatMap((row, y) => row.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join("")); path.setAttribute("fill", "#000");
+  svg.append(path);
+  return svg;
+}
+function qrMatrix(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  // Version → [data codewords, blocks, error correction codewords in each block]
+  const SIZES = [null, [19, 1, 7], [34, 1, 10], [55, 1, 15], [80, 1, 20], [108, 1, 26], [136, 2, 18]];
+  const version = SIZES.findIndex((v) => v && bytes.length <= v[0] - 2);
+  if (version < 0) throw new Error("The code is too long.");
+  const [room, blocks, ecLength] = SIZES[version], n = 17 + 4 * version;
+  let bits = "0100" + bytes.length.toString(2).padStart(8, "0") + bytes.map((b) => b.toString(2).padStart(8, "0")).join("");
+  bits += "0".repeat(Math.min(4, room * 8 - bits.length)); bits += "0".repeat((8 - (bits.length % 8)) % 8);
+  const data = bits.match(/.{8}/g).map((b) => parseInt(b, 2));
+  for (let i = 0; data.length < room; i++) data.push(i % 2 ? 0x11 : 0xec);
+  // Reed-Solomon over GF(256)
+  const multiply = (a, b) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((b >>> i) & 1) * a; } return z & 255; };
+  let generator = [1];
+  for (let i = 0, root = 1; i < ecLength; i++, root = multiply(root, 2)) {
+    const next = [...generator, 0];
+    generator.forEach((g, j) => { next[j + 1] ^= multiply(g, root); });
+    generator = next;
+  }
+  const size = room / blocks;
+  const parts = Array.from({ length: blocks }, (_, i) => data.slice(i * size, (i + 1) * size));
+  const checks = parts.map((part) => {
+    const rest = Array(ecLength).fill(0);
+    for (const b of part) { const f = b ^ rest.shift(); rest.push(0); for (let i = 0; i < ecLength; i++) rest[i] ^= multiply(generator[i + 1], f); }
+    return rest;
+  });
+  const all = [];
+  for (let i = 0; i < size; i++) for (const p of parts) all.push(p[i]);
+  for (let i = 0; i < ecLength; i++) for (const c of checks) all.push(c[i]);
+  // The fixed patterns, then the data in its zigzag.
+  const m = Array.from({ length: n }, () => Array(n).fill(null));
+  const put = (x, y, on) => { if (x >= 0 && y >= 0 && x < n && y < n) m[y][x] = on; };
+  for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)); put(cx + dx, cy + dy, d !== 2 && d !== 4); }
+  if (version > 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) put(n - 7 + dx, n - 7 + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  for (let i = 8; i < n - 8; i++) { m[6][i] = i % 2 === 0; m[i][6] = i % 2 === 0; }
+  const format = 0x77c4; // error correction L, mask 0
+  const bit = (i) => ((format >>> i) & 1) === 1;
+  for (let i = 0; i < 15; i++) {
+    const a = i < 6 ? i : i < 8 ? i + 1 : n - 15 + i;      // down column 8
+    const b = i < 8 ? n - 1 - i : i < 9 ? 7 : 14 - i;      // along row 8
+    put(8, a, bit(i)); put(b, 8, bit(i));
+  }
+  put(8, n - 8, true);
+  let at = 0;
+  for (let right = n - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let v = 0; v < n; v++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - v : v;
+      if (m[y][x] !== null) continue;
+      const on = at < all.length * 8 && ((all[at >> 3] >>> (7 - (at & 7))) & 1) === 1; at++;
+      m[y][x] = on !== ((x + y) % 2 === 0);
+    }
+  }
+  return m;
 }
 
 /** Settings: each titled part becomes a group that opens and closes (the first one open). */
