@@ -39,6 +39,7 @@
   .item:hover { background:var(--raised); } .item.on { background:linear-gradient(90deg,#2a1d55,#1c2c52); }
   .badge { font-size:12px; padding:2px 8px; border-radius:99px; background:#2b2b31; color:var(--muted); white-space:nowrap; }
   .badge.off { background:#3a1e20; color:#ffb4b6; } .badge.ok { background:#1d3326; color:#9fe2bd; } .badge.warn { background:#3a301a; color:#f0d79a; }
+  .badge.movies { background:#16304a; color:#9ed0ff; } .badge.shows { background:#33224d; color:#d3b8ff; }
   table { width:100%; border-collapse:collapse; font-size:14px; } td, th { text-align:start; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
   th { color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
   .card { background:var(--raised); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; }
@@ -210,7 +211,7 @@ const MESSAGES = {
   unknown_action: "The deployed function is older than this dashboard. Redeploy it (Settings shows which).",
   settings_unreadable: "The database didn't return the settings: this account isn't an admin in this project, or the settings row is missing. Run 01_nachos_schema.sql again in the SQL Editor.",
   picture_unavailable: "TMDB didn't give this picture. Choose another artwork.", picture_too_big: "This picture is too large. Choose another artwork.", addon_unknown: "the address of this add-on is missing", addon_unreachable: "The add-on didn't answer. Check the address, or try again later.", addon_refused: "The add-on refused the address (an old or changed link?). Copy its install link again.",
-  addon_list_missing: "the add-on no longer has this list", addon_list_empty: "the list is empty now", addon_not_json: "That address didn't answer like an add-on. Use the link that ends in manifest.json.", addon_answer_too_big: "The add-on's answer was too big.",
+  addon_list_missing: "the add-on no longer has this list", addon_list_empty: "the list is empty now", addon_list_partial: "the add-on stopped answering before the end of the list; the server tries again by itself", addon_not_json: "That address didn't answer like an add-on. Use the link that ends in manifest.json.", addon_answer_too_big: "The add-on's answer was too big.",
   addon_titles_unknown: "TMDB knows none of the list's titles", not_an_addon: "That address isn't an add-on.", bad_addon_address: "Paste the add-on's whole address (https://…/manifest.json).",
   addon_on_home_network: "That address is inside a home network, where your server can't reach it. Use the add-on's internet address.", later: "not read yet",
   tmdb_key_missing: "No TMDB key is saved yet. Paste it in the box here, or in Settings → Movie data.",
@@ -678,7 +679,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v29";
+const DASHBOARD_VERSION = "v30";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -691,7 +692,7 @@ async function loadSettings() {
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
 // (telegram didn't change since v25.)
-const EXPECTED_FUNCTIONS = { nachos: "v29", subtitles: "v28", telegram: "v25" };
+const EXPECTED_FUNCTIONS = { nachos: "v30", subtitles: "v28", telegram: "v25" };
 function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
@@ -901,6 +902,8 @@ async function renderHome() {
   const publishedCollections = Array.isArray(st.collections) ? st.collections : [];
   const collections = copyOf(Array.isArray(st.collections_draft) ? st.collections_draft : publishedCollections);
   takeNewerTitles(collections, publishedCollections);
+  const numbered = autoTop10All(draft.rows, collections);
+  if (numbered) toast(`${count(numbered, "Top 10")} got numbers because of the name. Publish to put them on the devices.`);
   homeState = { st, draft, published, publishedCollections, collections, addons: homeState?.addons || null };
   drawHome();
   // Which add-ons the server can read lists from (an older function doesn't know the question).
@@ -1008,7 +1011,10 @@ async function publishHome() {
 function checkedCollections() {
   const list = copyOf(homeState.collections);
   for (const c of list) for (const f of allCards(c.folders)) if (!nameOf(f, "en").trim()) throw new Error(`A card in "${nameOf(c, "en")}" has no name.`);
-  if (new Blob([JSON.stringify(list)]).size > MAX_COLLECTIONS_BYTES) throw new Error("The collections are too large together (over 2.5 MB).");
+  // Very many long lists together: each gives up its end, as on the server.
+  const size = () => new Blob([JSON.stringify(list)]).size;
+  for (const most of [200, 100]) if (size() > MAX_COLLECTIONS_BYTES) for (const c of list) for (const f of allCards(c.folders)) for (const s of f.sources || []) if (s.from && s.items?.length > most) s.items.length = most;
+  if (size() > MAX_COLLECTIONS_BYTES) throw new Error("The collections are too large together (over 2.5 MB).");
   return list;
 }
 
@@ -1057,6 +1063,39 @@ function devicesBox() {
 let homeLang = localStorage.getItem("nachosHomeLang") === "he" ? "he" : "en";
 const isHebrew = (t) => /[\u05d0-\u05ea]/.test(t || "");
 const nameOf = (o, lang = homeLang) => o?.titles?.[lang]?.trim() || o?.title || "";
+/** "Top 10" (or "Top Ten", "טופ 10") in the name: its numbers go on by themselves, unless somebody turned them off. */
+const saysTop10 = (o) => [o?.title, ...Object.values(o?.titles || {})].some((t) => /(^|[^\p{L}\p{N}])(top|טופ)[\s\-_]*(10|ten|עשר)(?![\p{L}\p{N}])/iu.test(t || ""));
+function autoTop10(o) { if (!o || o.ranked !== undefined || o.type === "collection" || o.type === "recent" || !saysTop10(o)) return false; o.ranked = true; return true; }
+/** The same for everything that is on this page already. Says how many were turned on. */
+function autoTop10All(rows, collections) {
+  let n = 0;
+  for (const r of rows || []) n += autoTop10(r);
+  for (const c of collections || []) for (const f of allCards(c.folders)) { n += autoTop10(f); if (!f.ranked) for (const s of f.sources || []) n += autoTop10(s); }
+  return n;
+}
+
+// ── Movies or shows? ──
+/** "movie", "tv" or "mixed", by what a list really holds; "" when that isn't known. */
+function kindOfSource(s) {
+  if (s.provider === "nachos") return s.mediaType === "TV" ? "tv" : "movie";
+  if (isAddonList(s)) { const t = String(s.type || "").toLowerCase(); return /movie|film/.test(t) ? "movie" : /series|tv|show/.test(t) ? "tv" : t === "all" ? "mixed" : ""; }
+  if (String(s.provider).toLowerCase() === "trakt") return s.mediaType ? (String(s.mediaType).toUpperCase() === "TV" ? "tv" : "movie") : "";
+  const kind = String(s.tmdbSourceType || "").toUpperCase();
+  return kind === "LIST" ? "mixed" : kind === "COLLECTION" ? "movie" : kind === "NETWORK" ? "tv" : String(s.mediaType).toUpperCase() === "TV" ? "tv" : "movie";
+}
+/** What a card holds, with the cards inside it. */
+function kindOfCard(f) {
+  const kinds = new Set([...(f.sources || f.catalogSources || []).map(kindOfSource), ...(f.folders || []).filter((x) => !x.hidden).map(kindOfCard)].filter(Boolean));
+  return kinds.size > 1 || kinds.has("mixed") ? "mixed" : [...kinds][0] || "";
+}
+function kindOfRow(r) {
+  if (r.type === "custom") { const k = new Set((r.items || []).map((x) => x.media)); return k.size > 1 ? "mixed" : [...k][0] || ""; }
+  if (r.type === "builtin") return { top100_movies: "movie", in_theaters: "movie", latest_digital: "movie", top_movies: "movie", hidden_gems: "movie", top100_series: "tv", on_the_air: "tv", top_series: "tv" }[r.id] || "";
+  if (r.type === "collection") { const c = ownCollections().find((x) => x.id === r.id); return c ? kindOfCard({ folders: c.folders }) : ""; }
+  return r.type === "network" || r.media === "tv" ? "tv" : r.media === "movie" ? "movie" : "";
+}
+const kindBadge = (kind) => !kind ? null : kind === "mixed" ? el("span", { class: "badges" }, kindBadge("movie"), " ", kindBadge("tv")) : el("span", { class: "badge " + (kind === "tv" ? "shows" : "movies") }, kind === "tv" ? "📺 Shows" : "🎬 Movies");
+
 /** What is written for this very language ("" when only the other one is). */
 const nameIn = (o, lang, key = "title") => (o?.[key + "s"] ? o[key + "s"][lang] || "" : o?.[key] && isHebrew(o[key]) === (lang === "he") ? o[key] : "");
 function setName(o, value, lang = homeLang, key = "title", max = 120) {
@@ -1068,6 +1107,8 @@ function setName(o, value, lang = homeLang, key = "title", max = 120) {
 function nameField(o, placeholder, attrs = {}) {
   const input = el("input", { value: nameIn(o, homeLang), dir: "auto", placeholder: o.title && !nameIn(o, homeLang) ? `${o.title}  (no ${homeLang === "he" ? "Hebrew" : "English"} name yet)` : placeholder, style: "flex:1; min-width:180px", ...attrs });
   input.oninput = () => setName(o, input.value, homeLang, "title", attrs.maxlength || 120);
+  // Once the name is written, not while typing ("Top 10" on the way to "Top 100").
+  if ("type" in o || "sources" in o || "provider" in o) input.addEventListener("change", () => { if (autoTop10(o)) { toast("The numbers 1 to 10 are on, because of its name."); drawHomeSoon(); } });
   return input;
 }
 function describeField(o) {
@@ -1154,7 +1195,7 @@ function homeRowCard(r, i) {
   card.append(el("div", { class: "row" },
     el("span", { class: "handle", title: "Drag to move" }, "⋮⋮"),
     nameField(r, builtin ? `${builtin[1]}  (the app's own name, in both languages)` : r.type === "collection" ? collectionName(r.id) || "Collection" : "Row name", { maxlength: 80 }),
-    el("span", { class: "badge" }, HOME_TYPES[r.type] || r.type),
+    kindBadge(kindOfRow(r)), el("span", { class: "badge" }, HOME_TYPES[r.type] || r.type),
     el("button", { title: "Up", "aria-label": "Move up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", "aria-label": "Move down", onclick: () => move(1) }, "↓"),
     el("button", { onclick: () => { r.hidden = !r.hidden; drawHome(); } }, r.hidden ? "Show" : "Hide"),
     own ? el("button", { onclick: () => { openCollections.add(r.id); drawHome(); requestAnimationFrame(() => $("col-" + r.id)?.scrollIntoView({ behavior: "smooth", block: "start" })); } }, "Edit") : null,
@@ -1211,6 +1252,7 @@ function addRowDialog() {
     const r = { key: newKey(), title: "", hidden: false, ...rest };
     if (r.type === "builtin") r.key = r.id + "_" + r.key;
     if (name) { setName(r, name, "en"); const he = hebrewFor(name); if (he) setName(r, he, "he"); }
+    autoTop10(r);
     draft.rows.push(r); close(); drawHome();
     $("homeRows").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
@@ -1494,12 +1536,15 @@ function serverList(s) {
   if (String(s.provider || "").toLowerCase() !== "tmdb") return null;
   const type = String(s.mediaType).toUpperCase() === "TV" ? "tv" : "movie", kind = String(s.tmdbSourceType || "").toLowerCase();
   if (Number(s.mdbList) > 0) return { addonId: "mdblist", type, catalogId: [...new Set([s.mdbList, ...String(s.mdbMore || "").split(",")].map((x) => String(x).trim()).filter((x) => /^\d{1,12}$/.test(x)))].join(",") };
+  // A TMDB list can hold both kinds: the server tells them apart by what each title is.
+  if (kind === "list" && Number(s.tmdbId) > 0 && ["", "original", "popularity.desc"].includes(String(s.sortBy || ""))) return { addonId: "tmdb", type: "all", catalogId: `list:${Number(s.tmdbId)}` };
   return type === "tv" && (kind === "person" || kind === "director") && Number(s.tmdbId) > 0 ? { addonId: "tmdb", type, catalogId: `${kind}:${Number(s.tmdbId)}` } : null;
 }
 const isServerList = (s) => isAddonList(s) || !!serverList(s);
 const listOf = (o) => serverList(o) || ({ addonId: o.addonId, type: o.type, catalogId: o.catalogId, ...(o.genre && String(o.genre).toLowerCase() !== "none" ? { genre: o.genre } : {}) });
 const listId = (o) => JSON.stringify(listOf(o));
 const listProblems = new Map(); // listId → why it can't be read
+const listLost = new Map(); // listId → names of titles in it that TMDB doesn't have (undefined: not asked yet)
 async function loadListAddons(needs = []) {
   const r = await listsFn("admin_lists", { needs });
   homeState.addons = r.addons || [];
@@ -1539,8 +1584,11 @@ async function fillFromAddons(collections, say = () => {}, fresh = false) {
   for (const [f, s] of spots) {
     const id = listId(s), a = answers.get(id);
     if (!a?.items.length) { listProblems.set(id, a?.problem || "later"); failed.add(nameOf(s) || listName(listOf(s))); continue; }
-    listProblems.delete(id);
-    f.sources.splice(f.sources.indexOf(s), 1, ...sourcesFromList(listOf(s), a.items, s.title || listName(s), s));
+    listProblems.delete(id); listLost.set(id, a.lost || []);
+    // One list that was there twice (as movies and as shows) still gives each kind once.
+    const made = sourcesFromList(listOf(s), a.items, s.title || listName(s), s).filter((x) => !f.sources.some((y) => y.from && y.mediaType === x.mediaType && listId(y.from) === id));
+    made.forEach(autoTop10);
+    f.sources.splice(f.sources.indexOf(s), 1, ...made);
   }
   say("");
   return { done: lists.length - failed.size, failed: [...failed] };
@@ -1601,7 +1649,11 @@ function collectionsSection() {
   const box = el("div", { id: "collections" });
   const own = ownCollections();
   const placedAny = homeState.draft.rows.some((r) => r.type === "collection");
+  const all = el("select", { id: "collectionTitles", style: "width:auto; max-width:100%", disabled: !("collection_titles" in homeState.st) }, el("option", { value: "all" }, "Every title of their lists (one that isn't on the server is marked)"), el("option", { value: "server" }, "Only titles that are on the person's media server"));
+  all.value = homeState.st.collection_titles || "server";
+  all.onchange = () => run(async () => { await rest.update("nachos_settings", "id=eq.1", { collection_titles: all.value }); homeState.st.collection_titles = all.value; if (settingsCache) settingsCache.collection_titles = all.value; }, "Saved. The apps take it by themselves.");
   box.append(
+    el("label", { class: "row small", style: "flex-wrap:wrap" }, "Collections show", all, "collection_titles" in homeState.st ? null : el("span", { class: "muted" }, "(run the latest SQL first)")),
     el("p", { class: "muted small" }, own.length
       ? "Your collections, on every device. Each holds cards (a cover, a name and what opens behind it)."
       : "The apps show their own collections (built from TMDB). As soon as you make or import one, yours are used instead; the built-in ones can still be added to Home next to them."),
@@ -1635,7 +1687,7 @@ function collectionCard(c) {
   const row = homeState.draft.rows.find((r) => r.type === "collection" && r.id === c.id);
   const onHome = !placedAny || (row && !row.hidden);
   const bad = allCards(c.folders).filter((f) => !f.hidden && cardProblem(f));
-  box.append(el("div", { class: "row" }, title,
+  box.append(el("div", { class: "row" }, title, kindBadge(kindOfCard({ folders: c.folders })),
     el("span", { class: "badge " + (onHome ? "ok" : "") }, onHome ? "On Home" : "Not on Home"),
     el("button", { onclick: () => {
       if (onHome) { placeAll(); homeState.draft.rows = homeState.draft.rows.filter((r) => r.type !== "collection" || r.id !== c.id); if (!homeState.draft.rows.some((r) => r.type === "collection")) homeState.draft.rows.push({ key: newKey(), type: "collection", id: c.id, title: "", hidden: true }); }
@@ -1674,9 +1726,9 @@ function structureTree(c) {
   if (!(c.folders || []).length) return null;
   const branch = (f) => {
     const rows = f.sources || f.catalogSources || [], picked = rows.filter((s) => sourceKind(s) === "picked").reduce((n, s) => n + (s.items?.length || 0), 0), problem = f.hidden ? "" : cardProblem(f);
-    return el("li", {}, el("b", { dir: "auto" }, nameOf(f)), isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null, f.hidden ? el("span", { class: "muted" }, " hidden") : null, problem ? el("span", { class: "badge warn", title: problem }, "Not shown") : null,
+    return el("li", {}, el("b", { dir: "auto" }, nameOf(f)), " ", kindBadge(kindOfCard(f)), isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null, f.hidden ? el("span", { class: "muted" }, " hidden") : null, problem ? el("span", { class: "badge warn", title: problem }, "Not shown") : null,
       el("ul", {}, picked ? el("li", { class: "muted" }, `${count(picked, "title")} picked by you`) : null,
-        ...rows.filter((s) => sourceKind(s) === "list").map((s) => { const [name, what] = sourceText(s); return el("li", {}, el("span", { dir: "auto" }, name || "List"), el("span", { class: "muted" }, `  ${what}`), isTop10(f, s) && !isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null); }),
+        ...rows.filter((s) => sourceKind(s) === "list").map((s) => { const [name, what] = sourceText(s); return el("li", {}, el("span", { dir: "auto" }, name || "List"), " ", kindBadge(kindOfSource(s)), el("span", { class: "muted" }, `  ${what}`), isTop10(f, s) && !isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null); }),
         ...(f.folders || []).map(branch)));
   };
   return el("details", { class: "tree" }, el("summary", { class: "small muted" }, "What is inside"), el("ul", {}, ...c.folders.map(branch)));
@@ -1748,7 +1800,7 @@ function folderCard(c, f, k, parent = c, level = 1) {
     el("span", { class: "handle", title: "Drag to move" }, "⋮⋮"),
     cover(f) ? el("img", { src: cover(f), alt: "", draggable: "false", style: "height:44px; border-radius:6px", referrerpolicy: "no-referrer" }) : null, title,
     el("span", { class: "muted small" }, [picked ? count(picked, "title") : "", lists ? count(lists, "list") : "", f.folders?.length ? `${count(f.folders.length, "card")} inside` : ""].filter(Boolean).join(", ") || "empty"),
-    isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null,
+    kindBadge(kindOfCard(f)), isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null,
     problem && !f.hidden ? el("span", { class: "badge warn", title: problem }, "Not shown") : null,
     el("button", { title: "Up", "aria-label": "Move up", onclick: () => move(-1) }, "↑"), el("button", { title: "Down", "aria-label": "Move down", onclick: () => move(1) }, "↓"),
     el("button", { onclick: () => { if (f.hidden) delete f.hidden; else f.hidden = true; drawHome(); } }, f.hidden ? "Show" : "Hide"),
@@ -1757,7 +1809,7 @@ function folderCard(c, f, k, parent = c, level = 1) {
   dragToSort(box, "card-" + parent.id, k, parent.folders, box);
   if (!open) {
     // What is in it, by name, without opening it.
-    const names = [...f.sources.filter((s) => sourceKind(s) === "list").map((s) => sourceText(s)[0]), ...(f.folders || []).map((x) => `▸ ${nameOf(x)}`)].filter(Boolean);
+    const names = [...f.sources.filter((s) => sourceKind(s) === "list").map((s) => [sourceText(s)[0], { movie: "(movies)", tv: "(shows)" }[kindOfSource(s)]].filter(Boolean).join(" ")), ...(f.folders || []).map((x) => `▸ ${nameOf(x)}`)].filter(Boolean);
     if (names.length) box.append(el("div", { class: "muted small inside", dir: "auto" }, names.slice(0, 8).join(" · ") + (names.length > 8 ? ` · and ${names.length - 8} more` : "")));
     return box;
   }
@@ -1769,7 +1821,7 @@ function folderCard(c, f, k, parent = c, level = 1) {
     el("div", { class: "grid2" }, pictureField("Wide picture behind the page (optional)", f, "heroBackdropUrl"), pictureField("Title logo (optional)", f, "titleLogoUrl")),
     el("label", { class: "row" }, hide, "The cover already has the name on it (don't write it under the card)"),
     moveCardMenu(c, f, parent),
-    tick(isTop10(f), (on) => { if (on) f.ranked = true; else { delete f.ranked; } for (const s of f.sources) delete s.ranked; if (!on) for (const s of f.sources) if (isTop10(f, s)) s.ranked = false; }, "This card is a Top 10: its first ten titles are numbered 1 to 10, in this order"),
+    tick(isTop10(f), (on) => { if (on) f.ranked = true; else if (saysTop10(f)) f.ranked = false; else delete f.ranked; for (const s of f.sources) delete s.ranked; if (!on) for (const s of f.sources) if (isTop10(f, s) || saysTop10(s)) s.ranked = false; }, "This card is a Top 10: its first ten titles are numbered 1 to 10, in this order"),
     titlesEditor(f), listsEditor(f),
     level < MAX_LEVELS ? el("div", {}, el("h3", {}, "Cards inside this card"), el("p", { class: "muted small" }, "They stand in a row at the top of its page, above its own lists. Drag them to set their order."), cardsEditor(c, f, level + 1)) : null);
   return box;
@@ -1803,11 +1855,17 @@ const sourceText = (s) => {
 
 function listsEditor(f) {
   const box = el("div", {}, el("h3", {}, "Lists that fill themselves"));
+  // What the server couldn't find in these lists, asked once.
+  const ask = [...new Map((f.sources || []).filter((s) => s.from && !listLost.has(listId(s.from))).map((s) => [listId(s.from), listOf(s.from)])).entries()].slice(0, 12);
+  if (ask.length) {
+    ask.forEach(([id]) => listLost.set(id, []));
+    listsFn("admin_lists_fill", { lists: ask.map(([, l]) => l) }).then((r) => { ask.forEach(([id], i) => listLost.set(id, r.lists?.[i]?.lost || [])); if (ask.some(([id]) => listLost.get(id).length) && box.isConnected) box.replaceWith(listsEditor(f)); }).catch(() => undefined);
+  }
   f.sources.forEach((s, i) => {
     if (s.provider === "nachos" && !s.from) return;
     const [name, what] = sourceText(s);
     const field = s.title !== undefined ? nameField(s, name, { style: "flex:0 1 240px" }) : el("b", {}, name);
-    box.append(el("div", { class: "row small", style: "margin:4px 0" }, field, el("span", { class: "muted" }, what), el("span", { class: "spacer" }),
+    box.append(el("div", { class: "row small", style: "margin:4px 0" }, kindBadge(kindOfSource(s)), field, el("span", { class: "muted" }, what), el("span", { class: "spacer" }),
       isAddonList(s) && addonOf(s.addonId) ? el("button", { onclick: () => run(async () => { const r = await fillFromAddons([{ folders: [f] }], () => {}, true); drawHome(); if (r.failed.length) throw new Error(`Still not read: ${r.failed.join(", ")}`); }) }, "Try again") : null,
       s.from ? el("button", { title: "Its titles become yours to add, remove and order; it no longer follows the add-on", onclick: () => run(async () => {
         const r = await listsFn("admin_lists_fill", { lists: [s.from] }), items = r.lists[0].items.filter((x) => (x.media === "tv") === (s.mediaType === "TV") && !(s.without || []).includes(x.id)).map(({ media: _, ...x }) => x);
@@ -1819,6 +1877,8 @@ function listsEditor(f) {
       }) }, "Edit by hand") : null,
       tick(isTop10(f, s), (on) => { s.ranked = on; }, "Top 10"),
       el("button", { title: "Remove this list", "aria-label": `Remove ${name}`, onclick: () => { f.sources.splice(i, 1); drawHome(); } }, "×")));
+    const lost = s.from ? listLost.get(listId(s.from)) : null;
+    if (lost?.length) box.append(el("p", { class: "small lost", style: "color:#f0d79a; margin:2px 0", title: lost.join("\n") }, `${count(lost.length, "title")} in this list couldn't be found on TMDB, so no app can show ${lost.length === 1 ? "it" : "them"}: ${lost.slice(0, 5).join(", ")}${lost.length > 5 ? "…" : ""}`));
     if (s.from) box.append(el("div", { class: "posters" }, ...s.items.slice(0, 12).map((it) => { const t = posterTile({ poster_path: it.poster, title: it.title });
       t.append(el("button", { class: "x", title: "Leave this title out", "aria-label": `Leave out ${it.title}`, onclick: () => { s.without = [...(s.without || []), it.id]; s.items = s.items.filter((x) => x.id !== it.id); drawHome(); } }, "×")); return t; })));
   });
@@ -1878,7 +1938,7 @@ function addonListPicker(label, use) {
     const all = addons.flatMap((a) => a.lists.flatMap((l) => (l.needsGenre ? l.genres : [""]).map((genre) => ({ a, l, src: listOf({ addonId: a.id, type: l.type, catalogId: l.id, genre }), name: [l.name, genre].filter(Boolean).join(" · ") }))));
     const show = () => { const t = q.value.trim().toLowerCase(); list.replaceChildren(...all.filter((x) => !t || `${x.name} ${x.a.name}`.toLowerCase().includes(t)).slice(0, 200).map((x) => { const id = listId(x.src);
       const c = el("input", { type: "checkbox", checked: ticked.has(id), style: "width:auto", onchange: () => { c.checked ? ticked.set(id, x) : ticked.delete(id); } });
-      return el("label", { class: "row small", style: "margin:3px 0; color:var(--text)" }, c, x.name, el("span", { class: "muted" }, `${x.l.type} · ${x.a.name}`)); })); };
+      return el("label", { class: "row small", style: "margin:3px 0; color:var(--text)" }, c, x.name, kindBadge(kindOfSource({ addonId: x.a.id, type: x.l.type })), el("span", { class: "muted" }, x.a.name)); })); };
     q.oninput = show; show();
     const go = el("button", { class: "primary", onclick: () => run(async () => { if (!ticked.size) throw new Error("Choose at least one list."); go.disabled = true; try { await use([...ticked.values()].map((x) => x.src), (t) => { state.textContent = t; }, [...ticked.values()]); } finally { go.disabled = false; state.textContent = ""; } }) }, label);
     box.replaceChildren(...(all.length ? [el("div", { class: "row" }, q), list, el("div", { class: "row", style: "margin-top:8px" }, go, state)] : [el("p", { class: "small" }, homeState.addons ? "No add-on yet. Paste the address of one (Xperience, AIOMetadata or any Stremio add-on with lists):" : "The server function is older than this dashboard: redeploy \"nachos\" (Settings shows which).")]),
@@ -1899,6 +1959,7 @@ function drawAddonLists(box) {
       for (const f of c.folders) { const he = hebrewFor(f.title); if (he) setName(f, he, "he"); }
       const r = await fillFromAddons([c], say);
       c.folders = c.folders.filter((f) => !cardProblem(f));
+      autoTop10All([], [c]);
       if (!c.folders.length) throw new Error(`None of these lists could be read: ${r.failed.map((n) => n).join(", ")}`);
       if (homeState.draft.rows.some((x) => x.type === "collection")) addToHome(c.id);
       ownCollections().push(c); openCollections.add(c.id); drawHome();
@@ -1935,6 +1996,7 @@ function drawImport(box, r, name) {
         // The titles behind the cards, as far as the add-ons are known; for the others their address is asked next.
         try { await loadListAddons(needs); failed = (await fillFromAddons(taken, (t) => { state.textContent = t; })).failed; } catch (e) { problem = msg(e); }
       }
+      autoTop10All([], taken);
       const m = mergeCollections(have, chosen);
       if (new Blob([JSON.stringify(m.list)]).size > MAX_COLLECTIONS_BYTES) throw new Error("Together the collections are too large (over 2.5 MB). Choose fewer.");
       const wasPlaced = homeState.draft.rows.some((x) => x.type === "collection");
