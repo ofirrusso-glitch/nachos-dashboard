@@ -708,7 +708,7 @@ async function loadSettings() {
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
 // (telegram didn't change since v25.)
-const EXPECTED_FUNCTIONS = { nachos: "v32", subtitles: "v30", telegram: "v25" };
+const EXPECTED_FUNCTIONS = { nachos: "v33", subtitles: "v31", telegram: "v25" };
 function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
@@ -2314,7 +2314,7 @@ function libraryPanel() {
   const q = el("input", { placeholder: "Search by name", style: "flex:1" }), rows = el("tbody"), more = el("button", {}, "Show more");
   const list = el("details", {}, el("summary", {}, "Titles"), el("div", { class: "row" }, filter, q), el("table", {}, rows), more);
   const box = el("details", { class: "group", open: true }, el("summary", {}, "Whole library"),
-    el("p", { class: "muted small" }, "Looks at every movie and episode on your media servers and keeps a Hebrew subtitle ready for each. Videos are never opened or streamed. Nothing is translated here: a title with no Hebrew is translated when somebody plays it. The subtitle sites allow only so many downloads a day, so a large library takes several days and goes on by itself."),
+    el("p", { class: "muted small" }, "Looks at every movie and episode on your media servers and keeps a Hebrew subtitle ready for each. Videos are never opened or streamed. Nothing is translated here: a title with no Hebrew is translated when somebody plays it. You don't have to wait for it, or run it at all: the apps look up a title's subtitles when its page is opened. What people watch comes first, then the newest titles, and it stops by itself at 300 MB so the database never fills up."),
     el("div", { class: "row" }, start, stop, retry, two), bar, now, count, list);
   let shown = 0, timer = null;
   const name = (x) => x.kind === "episode" ? `${x.title} S${x.season}E${x.episode}` : `${x.title}${x.year ? ` (${x.year})` : ""}`;
