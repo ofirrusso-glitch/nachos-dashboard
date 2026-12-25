@@ -56,6 +56,16 @@
   .posters { display:flex; gap:8px; overflow-x:auto; padding:8px 0; }
   .poster { position:relative; flex:0 0 auto; width:74px; height:111px; border-radius:8px; overflow:hidden; background:#2b2b31; }
   .poster img { width:100%; height:100%; object-fit:cover; display:block; } .poster .noimg { font-size:11px; padding:6px; color:var(--muted); }
+  /* The card as the apps draw it (NachosCovers on Android, CollectionPoster on Apple). */
+  .nposter { position:absolute; inset:0; container-type:inline-size; color:#fff; direction:ltr; }
+  .nposter img.art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .nposter.service img.mark { position:absolute; left:14%; top:33%; width:72%; height:34%; object-fit:contain; }
+  .nposter .shade { position:absolute; inset:0; background:linear-gradient(transparent 32%, rgba(0,0,0,.62) 62%, rgba(0,0,0,.93)); }
+  .nposter .words { position:absolute; inset:auto 8% 6% 8%; line-height:1.15; text-align:left; } .nposter .words[dir="rtl"] { text-align:right; }
+  .nposter .words b { display:block; font-size:16cqw; background:linear-gradient(90deg,var(--c)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .nposter .words span { display:block; font-size:10cqw; font-weight:300; white-space:nowrap; }
+  .nposter .words i { display:block; font-style:normal; font-size:7cqw; font-weight:700; letter-spacing:.02em; }
+  .nposter.service .words { text-align:center; } .thumb { position:relative; flex:0 0 auto; width:44px; height:66px; border-radius:6px; overflow:hidden; }
   .poster .x { position:absolute; top:3px; right:3px; padding:0 6px; line-height:18px; border-radius:6px; background:rgba(0,0,0,.7); }
   .homeBar { position:sticky; top:-26px; z-index:5; margin:-26px -28px 10px; padding:18px 28px 12px; background:color-mix(in srgb, var(--panel) 96%, transparent); backdrop-filter:blur(20px); border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; }
   .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; } .seg button { border:none; border-radius:0; background:transparent; } .seg button.on { background:var(--raised); font-weight:600; }
@@ -695,7 +705,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v33";
+const DASHBOARD_VERSION = "v34";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -774,6 +784,14 @@ async function renderSettings() {
       if (key && !/^[A-Za-z0-9_-]{8,200}$/.test(key)) throw new Error("That doesn't look like an MDBList API key.");
       await put({ mdblist_key: key }); lists.state(setTo(key));
     }));
+  const tvdb = settingSection("Israeli titles (TheTVDB)", "Fills Hebrew names and stories that TMDB doesn't have", ["", "Not checked"],
+    el("p", { class: "muted small" }, "A backup to TMDB. The key is a secret of the \"nachos\" function in Supabase: TVDB_API_KEY, and TVDB_ENABLED with the value on, in small letters."),
+    el("div", { class: "row" }, el("button", { onclick: () => run(async () => {
+      const r = await fn("admin_tvdb_check");
+      if (!r.configured) { tvdb.state(["off", "Off"]); throw new Error("TheTVDB is off. In Supabase, TVDB_ENABLED must be exactly: on (small letters), and TVDB_API_KEY must be filled in."); }
+      if (!r.ok) { tvdb.state(["off", "The check failed"]); throw new Error(r.problem === "refused" ? "TheTVDB doesn't accept this key." + (r.pin ? "" : " Some keys also need TVDB_PIN.") : "TheTVDB didn't answer. Try again in a minute."); }
+      tvdb.state(["ok", "The key works"]); toast(`TheTVDB works. It found: ${(r.found || []).join(", ") || "nothing for the test name"}`);
+    }) }, "Test the key")));
   const hasSource = (name) => sources.some((x) => x.kind === "stremio_addon" && x.name === name);
   const israel = settingSection("Israeli TV (Kan, Reshet 13, Keshet 12)", "Shows from the broadcasters' own free services", hasSource("Israel TV") ? ["ok", "Added"] : ["", "Not added"],
     el("p", { class: "muted small" }, "The free community add-on \"Israel TV\": about 1,300 shows from Kan (with Kan Archive and Kan Kids), Reshet 13 and Keshet 12, plus live channels. It hosts no video. Keshet 12 needs the add-on's \"home helper\"; some shows play only in Israel."),
@@ -823,7 +841,7 @@ async function renderSettings() {
   main.replaceChildren(...[el("h1", {}, "Settings"), failed,
     el("p", { class: "muted small" }, "Rows and collections are in Home screen, media servers and Live TV in Sources, and each person's own options in People."),
     part("Look", "What everyone sees. The poster design has its own page: Posters."), pictures,
-    part("Movies and shows", "Where titles, lists and extra shows come from."), movieData, lists, israel, streamgram,
+    part("Movies and shows", "Where titles, lists and extra shows come from."), movieData, tvdb, lists, israel, streamgram,
     part("Subtitles", "Where Hebrew subtitles come from. What each title gets is in the Subtitles tab."), ai, subszone, telegram,
     part("Technical", "Needed only after an update, or when something doesn't work."), versions, qr].filter(Boolean));
 }
@@ -1535,8 +1553,51 @@ function addToHome(id) {
   placeAll();
   if (!isPlaced(id)) homeState.draft.rows.push({ key: newKey(), type: "collection", id, title: "", hidden: false });
 }
+const SERVICE_COLOURS = { netflix: "#2a0006,#a30012,#f20d1c,#ff4b2b", prime_video: "#07144a,#0a4fe0,#00a8e8,#4df3d8", disney_plus: "#0b0e5e,#2240c8,#1c93d0,#7df5e0",
+  disney_animated: "#0b0e5e,#2240c8,#1c93d0,#7df5e0", hbo_max: "#c23bff,#7b0fe0,#3600c4,#14005c", apple_tv_plus: "#62626e,#25252c,#0b0b0f,#050507", a24: "#62626e,#25252c,#0b0b0f,#050507",
+  sony: "#2b3a8f,#1a1446,#0b0820,#050507", paramount_plus: "#0a1e9c,#0046ff,#1e8cff,#3fe0ff", paramount: "#0a1e9c,#0046ff,#1e8cff,#3fe0ff", hulu: "#07402f,#12915c,#2fdb8a,#b8f56a",
+  peacock: "#2fb24a,#2070ec,#c00046,#ffa800", crunchyroll: "#5a1a00,#d94a00,#ff8a1f,#ffd23f", shudder: "#2a0004,#8e0010,#dc1f26,#ff7a30", marvel: "#2a0004,#8e0010,#dc1f26,#ff7a30",
+  blumhouse: "#2a0004,#8e0010,#dc1f26,#ff7a30", mgm_plus: "#2e2204,#7a5a0c,#d4a424,#ffe488", warner_bros: "#2e2204,#7a5a0c,#d4a424,#ffe488", lucasfilm: "#2e2204,#7a5a0c,#d4a424,#ffe488",
+  discovery_plus: "#07143c,#1246a8,#2a8fe0,#8fe8ff", dc: "#07143c,#1246a8,#2a8fe0,#8fe8ff", universal: "#0a0830,#2a1b7a,#5b3fd0,#8fb4ff", pixar: "#0a1650,#1d5fd6,#35b6f0,#bff3ff",
+  ghibli: "#0c3450,#1d729c,#45bcc4,#cbf3c4" };
+const SAME_ART = { max: "hbomax", appletv: "appletvplus", amazonprime: "primevideo", amazonprimevideo: "primevideo", disney: "disneyplus", thriller: "thrillers", documentary: "documentaries",
+  animation: "animated", western: "westerns", musical: "musicals", mindfuck: "mindfuckmovies", heist: "heistmovies", sciencefiction: "scifi", studioghibli: "ghibli", disneyanimation: "disneyanimated",
+  warnerbrothers: "warnerbros", oscars: "academy", academyawards: "academy", emmys: "emmy", "20s": "2020s", "10s": "2010s", "00s": "2000s", "90s": "1990s", "80s": "1980s", "70s": "1970s", "60s": "1960s" };
+const plainName = (v) => String(v || "").toLowerCase().replace(/\+/g, "plus").replace(/&/g, "and").replace(/[^\p{L}\p{N}]/gu, "");
+/** The artwork set's entry for a card, by the apps' rule: its gallery picture, else its English name. An uploaded picture stays. */
+function artOf(f) {
+  const src = webAddress(f.coverImageUrl) || "";
+  if (src && !src.startsWith(COVER_BASE)) return null;
+  const file = src.split(/[?#]/)[0].split("/").pop().split(".").slice(0, 2).join(".");
+  const name = plainName(nameOf(f, "en")), byName = (n) => COVERS.find((c) => plainName(c.k.split(".")[1]) === n);
+  return COVERS.find((c) => c.k === file) || (name ? byName(name) || byName(SAME_ART[name]) : null) || null;
+}
+/** The card's name in one language, filled in as the apps fill it: its own, else the common translation. */
+function shownName(f, lang = homeLang) {
+  const own = f.titles?.[lang]?.trim();
+  if (own) return own;
+  const title = f.title || "";
+  return lang === "he" ? hebrewFor(title) || title : title;   // as the apps: a Hebrew-only name stays Hebrew in English
+}
+/** The poster the apps draw for this card; null when they show the card's own picture instead. */
+function nachosPoster(f) {
+  const art = artOf(f);
+  if (!art) return null;
+  const [group, key] = art.k.split("."), service = group === "streaming_services" || group === "studios", rtl = homeLang === "he";
+  const img = (src, cls) => el("img", { class: cls, src, alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+  const brand = el("i", {}, "Nachos");
+  if (service) return el("div", { class: "nposter service", style: `background:linear-gradient(${key === "peacock" ? "90deg" : "25deg"}, ${SERVICE_COLOURS[key] || "#17063f,#4a18b8,#9d4dff,#ff6ad0"})` },
+    img(`${COVER_BASE}logomark/${art.k}.logo.webp?v=10`, "mark"), el("div", { class: "words" }, brand));
+  const gold = group === "awards" || group === "by_decade" || art.k === "lists.top";
+  const colours = gold ? "#ffea4d,#ffaa00,#ff5e00" : art.k === "lists.new" ? "#1fffc4,#1ec3ff,#8a5bff" : "#8b5cff,#e52ed8,#ff2e6e";
+  const kind = kindOfCard(f), holds = kind === "movie" ? (rtl ? "סרטים" : "Movies") : kind === "tv" ? (rtl ? "סדרות" : "TV shows") : rtl ? "סרטים וסדרות" : "Movies & TV shows";
+  return el("div", { class: "nposter", style: `--c:${colours}` }, img(art.back || art.cover, "art"), el("div", { class: "shade" }),
+    el("div", { class: "words", dir: rtl ? "rtl" : "ltr" }, brand, el("b", {}, shownName(f)), el("span", {}, holds)));
+}
 const cover = (f) => webAddress(f.coverImageUrl) || (f.folders?.length && !(f.sources || []).length ? cover(f.folders[0]) : "") || posterOf((f.sources || []).find((s) => s.provider === "nachos")?.items?.[0]?.poster);
-const covers = (folders, n = 8) => el("div", { class: "posters", dir: homeLang === "he" ? "rtl" : "ltr" }, ...folders.slice(0, n).map((f) => { const p = cardProblem(f), name = nameOf(f);
+const covers = (folders, n = 8) => el("div", { class: "posters", dir: homeLang === "he" ? "rtl" : "ltr" }, ...folders.slice(0, n).map((f) => { const p = cardProblem(f), name = shownName(f);
+  const drawn = nachosPoster(f);
+  if (drawn) return el("div", { class: `poster${p ? " bad" : ""}`, title: p ? `${name}: ${p}` : name }, drawn);
   return el("div", { class: `poster ${({ LANDSCAPE: "wide", SQUARE: "square" })[f.tileShape] || ""}${p ? " bad" : ""}`, title: p ? `${name}: ${p}` : name },
     cover(f) ? el("img", { src: cover(f), alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
     !cover(f) ? el("div", { class: "noimg" }, f.coverEmoji || name) : f.hideTitle ? null : el("span", { class: "cap", dir: "auto" }, name)); }));
@@ -1814,7 +1875,8 @@ function folderCard(c, f, k, parent = c, level = 1) {
   const picked = f.sources.filter((s) => s.provider === "nachos" && !s.from).reduce((n, s) => n + s.items.length, 0), lists = f.sources.filter((s) => s.provider !== "nachos" || s.from).length, problem = cardProblem(f);
   const box = el("div", { class: `card folderCard${f.hidden ? " hiddenRow" : ""}`, draggable: open ? "false" : "true" }, el("div", { class: "row" },
     el("span", { class: "handle", title: "Drag to move" }, "⋮⋮"),
-    cover(f) ? el("img", { src: cover(f), alt: "", draggable: "false", style: "height:44px; border-radius:6px", referrerpolicy: "no-referrer" }) : null, title,
+    (() => { const drawn = nachosPoster(f); return drawn ? el("div", { class: "thumb" }, drawn)
+      : cover(f) ? el("img", { src: cover(f), alt: "", draggable: "false", style: "height:44px; border-radius:6px", referrerpolicy: "no-referrer" }) : null; })(), title,
     el("span", { class: "muted small" }, [picked ? count(picked, "title") : "", lists ? count(lists, "list") : "", f.folders?.length ? `${count(f.folders.length, "card")} inside` : ""].filter(Boolean).join(", ") || "empty"),
     kindBadge(kindOfCard(f)), isTop10(f) ? el("span", { class: "badge" }, "Top 10") : null,
     problem && !f.hidden ? el("span", { class: "badge warn", title: problem }, "Not shown") : null,
