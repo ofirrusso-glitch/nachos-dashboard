@@ -87,7 +87,9 @@
   .tree { margin-top:8px; } .tree ul { margin:4px 0; padding-inline-start:18px; } .tree li { margin:3px 0; font-size:13px; }
   .choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin-top:8px; } .choices button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:start; }
   .gallery { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin-top:12px; max-height:60vh; overflow:auto; } .gallery button { padding:0; overflow:hidden; aspect-ratio:16/9; } .gallery img { width:100%; height:100%; object-fit:cover; display:block; }
-  dialog.wide { width:1080px; } .tv { background:#0b0b0d; border-radius:12px; margin-top:12px; padding:0 22px 22px; max-height:72vh; overflow:auto; }
+  dialog.wide { width:1080px; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; } .facts > div { border:1px solid var(--line, #ffffff22); border-radius:10px; padding:10px 12px; } .facts b { display:block; font-weight:600; margin-top:2px; overflow-wrap:anywhere; }
+  .finding { display:flex; gap:10px; padding:9px 12px; border-radius:10px; margin:6px 0; background:#ffffff0d; } .finding.bad { background:#e5484d2e; } .finding.warn { background:#f5a5242b; } .finding.good { background:#30a46c2b; } .reportBody { max-height:68vh; overflow:auto; margin-top:10px; padding-inline-end:6px; } .tv { background:#0b0b0d; border-radius:12px; margin-top:12px; padding:0 22px 22px; max-height:72vh; overflow:auto; }
   .tvHero { height:250px; margin:0 -22px; background-size:cover; background-position:center 20%; display:flex; align-items:flex-end; padding:22px; font-size:26px; } .tvRow { margin-top:14px; } .tvRow .poster { width:92px; height:138px; } .tvRow .poster.wide { width:200px; height:112px; } .tvRow .poster.square { width:120px; height:120px; }
   .subPre { white-space:pre-wrap; max-height:360px; overflow:auto; background:#141416; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:13px; direction:auto; unicode-bidi:plaintext; }
   details.group { background:var(--raised); border:1px solid var(--line); border-radius:12px; padding:4px 14px; margin-top:10px; }
@@ -450,6 +452,10 @@ async function renderPerson() {
     ask();
   }, (e) => may.replaceChildren(el("p", { class: "note" }, msg(e))));
 
+  const limits = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
+  main.append(el("h3", {}, "Streams at the same time"), limits);
+  renderStreams(p, limits);
+
   // Sources assigned
   const box = el("div", {}, el("p", { class: "muted loading" }, "Loading…"));
   main.append(el("h3", {}, "Sources"), box);
@@ -495,7 +501,7 @@ async function renderPerson() {
     dt.append(el("tr", {}, el("td", {}, d.model || d.device_id.slice(0, 12)), el("td", { class: "muted" }, d.app_version || "—"), el("td", {}, fmtDate(d.last_seen)),
       el("td", { class: d.synced_at ? "" : "muted" }, d.synced_at ? [fmtDate(d.synced_at), el("br"), el("span", { class: "muted small" }, d.sent_count ? `sent ${count(d.sent_count, "change")}` : "only received")] : "Not yet"),
       el("td", {}, d.revoked ? el("span", { class: "badge off" }, "Signed out") : el("span", { class: "badge ok" }, "Active")),
-      el("td", {}, d.revoked
+      el("td", { style: "white-space:nowrap" }, "report_at" in d ? el("button", { style: "margin-inline-end:6px", onclick: () => reportDialog(p, d) }, "Report") : null, d.revoked
         ? el("button", { onclick: () => run(async () => { await rpc("nachos_admin_forget_device", { p_device: d.id }); await reload(); }, "Removed.") }, "Remove")
         : el("button", { class: "danger", onclick: () => run(async () => { await rpc("nachos_admin_revoke_devices", { p_account: p.user_id, p_device: d.id }); await reload(); }, "Signed out.") }, "Sign out"))));
   }
@@ -518,6 +524,124 @@ async function renderPerson() {
         const langs = pf.subtitleLanguages.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z]{2,3}$/.test(x));
         await rest.update("nachos_preferences", `account_id=eq.${p.user_id}`, { data: { ...data, subtitleLanguages: langs, autoSubtitles: pf.autoSubtitles, autoplayNext: pf.autoplayNext, autoSource: pf.autoSource, maxQuality: pf.maxQuality } });
       }, "Preferences saved.") }, "Save preferences")));
+}
+
+const DEVICE_KIND = { live: "Live TV", media: "Movies and shows" };
+const needs36 = () => el("p", { class: "note" }, "This needs nachos-update-36.sql (Supabase → SQL Editor).");
+
+/** How many things may play at once, and what plays now: the device and the kind, never the title. */
+async function renderStreams(p, box) {
+  let a;
+  try { [a] = await rest.get("nachos_accounts", `user_id=eq.${p.user_id}&select=*`); } catch (e) { return box.replaceChildren(el("p", { class: "note" }, msg(e))); }
+  if (!a || !("max_live" in a)) return box.replaceChildren(needs36());
+  const pick = (key, label) => {
+    const s = el("select", { id: key, onchange: () => run(async () => { await rest.update("nachos_accounts", `user_id=eq.${p.user_id}`, { [key]: s.value === "" ? null : Number(s.value) }); }, "Saved. It counts from the next stream, and within half a minute for what plays now.") },
+      el("option", { value: "" }, "No limit"), el("option", { value: "0" }, "None (turned off)"), ...Array.from({ length: 10 }, (_, i) => el("option", { value: String(i + 1) }, count(i + 1, "stream"))));
+    if (a[key] > 10) s.append(el("option", { value: String(a[key]) }, count(a[key], "stream")));
+    s.value = a[key] == null ? "" : String(a[key]);
+    return el("div", {}, el("label", {}, label), s);
+  };
+  const now = el("div", { id: "playingNow" });
+  const show = async () => {
+    const [live, devices] = await Promise.all([rest.get("nachos_streams", `account_id=eq.${p.user_id}&seen_at=gt.${new Date(Date.now() - 75000).toISOString()}&order=started_at.asc`), rest.get("nachos_devices", `account_id=eq.${p.user_id}`)]);
+    now.replaceChildren(live.length ? el("table", {}, el("tr", {}, el("th", {}, "Playing now"), el("th", {}, "Kind"), el("th", {}, "Since")),
+      ...live.map((x) => el("tr", {}, el("td", {}, (devices.find((d) => d.device_id === x.device_id) || {}).model || "?"), el("td", {}, DEVICE_KIND[x.kind]), el("td", {}, fmtDate(x.started_at))))) : el("p", { class: "muted small" }, "Nothing plays now."));
+  };
+  box.replaceChildren(el("div", { class: "grid2" }, pick("max_live", "Live TV"), pick("max_media", "Movies and shows")), el("div", { style: "margin-top:12px" }, now),
+    el("div", { class: "row" }, el("button", { onclick: () => run(show) }, "Look again"), el("span", { class: "muted small" }, "One stream too many gets a window that says so. Only app versions that know about limits keep to them and are listed here.")));
+  show().catch((e) => now.replaceChildren(el("p", { class: "note" }, msg(e))));
+}
+
+const speedOf = (r) => (r.network?.servers || []).map((s) => s.mbps).filter((n) => n > 0);
+/** What a report means, in plain words: [how bad, sentence]. */
+function findings(r, errors) {
+  const out = [], add = (k, t) => out.push([k, t]), d = r.device || {}, n = r.network || {}, plays = r.plays || [];
+  if (n.backendProblem) add("bad", `The device had trouble reaching the Nachos server (${n.backendProblem}).`);
+  else if (n.backendMs > 1500) add("warn", `The Nachos server answered slowly (${(n.backendMs / 1000).toFixed(1)} seconds): the device's internet is slow or busy.`);
+  for (const s of n.servers || []) {
+    if (!s.ok) add("bad", `${s.name || s.kind} could not be used from this device: ${s.problem || "no answer"}. If other devices work, the problem is this device's network or its login.`);
+    else if (s.ms > 3000) add("warn", `${s.name || s.kind} answers slowly from here (${(s.ms / 1000).toFixed(1)} seconds).`);
+    if (s.mbps > 0 && s.mbps < 12) add("bad", `Slow line to ${s.name || s.kind}: ${s.mbps} Mbit/s. Full HD often needs 10 to 20, and 4K 40 to 80.`);
+    else if (s.mbps > 0 && s.mbps < 45) add("warn", `The line to ${s.name || s.kind} is ${s.mbps} Mbit/s: fine for Full HD, but big 4K files will stop to load.`);
+  }
+  const failed = plays.filter((x) => x.problem), stuck = plays.filter((x) => x.waits >= 3 || x.waitMs > 15000), slow = plays.filter((x) => x.startMs > 12000);
+  if (failed.length) add("bad", `${failed.length} of the last ${count(plays.length, "playback")} failed (${[...new Set(failed.map((x) => x.kind === "live" ? "Live TV" : x.place === "telegram" ? "Telegram" : x.place === "server" ? "media server" : "movies and shows"))].join(", ")}). The last reason: ${failed[0].problem}`);
+  if (stuck.length) {
+    const fast = Math.min(...speedOf(r)), need = Math.max(0, ...stuck.map((x) => (x.kbps || 0) / 1000));
+    add("warn", `${count(stuck.length, "playback")} kept stopping to load. ` + (isFinite(fast) && need ? (fast < need * 1.3 ? `The file needs ${need.toFixed(0)} Mbit/s and the line gives ${fast}: the line is the reason.` : `The line (${fast} Mbit/s) is enough for the file (${need.toFixed(0)}), so look at the server or the device.`) : "Ask for a new report to measure the line."));
+  }
+  if (slow.length) add("warn", `${count(slow.length, "playback")} took more than 12 seconds to start.`);
+  const jumpy = plays.filter((x) => x.dropped > 200); if (jumpy.length) add("warn", `The picture skipped frames in ${count(jumpy.length, "playback")}: this device is too weak for that kind of file.`);
+  if (d.ramMb && d.ramFreeMb != null && d.ramFreeMb < Math.min(400, d.ramMb * .08)) add("warn", `Little free memory: ${d.ramFreeMb} MB of ${d.ramMb}.`);
+  if (d.ramMb && d.ramMb < 1600) add("warn", "A device with little memory: heavy pages and 4K may be slow on it.");
+  if (d.diskFreeMb != null && d.diskFreeMb < 700) add("bad", `Storage is almost full: ${d.diskFreeMb} MB free.`);
+  if (d.cpuBusy > 85) add("warn", `The processor was ${d.cpuBusy}% busy when the report was made.`);
+  if (d.link === "VPN" || /VPN/.test(d.link || "")) add("warn", "A VPN is on: it can slow the line or block channels.");
+  const crash = errors.filter((e) => /crash/i.test(e.code)).length; if (crash) add("bad", `The app closed by itself ${count(crash, "time")} lately.`);
+  if (!out.length) add("good", plays.length ? "Nothing wrong was found: the servers answered and the last playbacks were fine." : "Nothing wrong was found. Nothing was played since the app was opened, so there is little to go by.");
+  return out;
+}
+
+const size = (mb) => mb == null ? null : mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
+/** A device's report: what it means, and everything behind it. */
+async function reportDialog(p, device) {
+  const f = $("dlgForm"), body = el("div", { class: "reportBody" }, el("p", { class: "muted loading" }, "Loading…")), pick = el("select", { id: "reportPick", style: "max-width:340px" });
+  let reports = [], errors = [], waiting = null;
+  const close = () => { clearInterval(waiting); $("dlg").close(); $("dlg").classList.remove("wide"); };
+  $("dlg").addEventListener("close", () => { clearInterval(waiting); $("dlg").classList.remove("wide"); }, { once: true });
+  const facts = (list) => el("div", { class: "facts" }, ...list.filter(([, v]) => v != null && v !== "" && v !== false).map(([k, v]) => el("div", {}, el("span", { class: "muted small" }, k), el("b", {}, String(v)))));
+  const table = (heads, rows) => el("table", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h))), ...rows.map((x) => el("tr", {}, ...x.map((c) => el("td", {}, c ?? "—")))));
+  const show = () => {
+    const at = reports.find((x) => String(x.id) === pick.value) || reports[0];
+    if (!at) return body.replaceChildren(el("p", { class: "note" }, "No report from this device yet. It needs an app version that sends reports. If it has one, open the app there and press “Ask for a new report”."), errorsPart());
+    const r = at.report || {}, a = r.app || {}, d = r.device || {}, n = r.network || {};
+    body.replaceChildren(
+      el("h3", {}, "What it means"), ...findings(r, errors).map(([k, t]) => el("div", { class: "finding " + k }, t)),
+      el("h3", {}, "Device"), facts([["Model", [d.maker, d.model].filter(Boolean).join(" ")], ["System", [d.os, d.build && `(${d.build})`].filter(Boolean).join(" ")], ["Processor", d.cpu && `${d.cpu}${d.cores ? ` · ${d.cores} cores` : ""}`], ["Graphics", [].concat(d.gpu || []).join(", ")],
+        ["Memory", d.ramMb && `${size(d.ramMb)}, ${size(d.ramFreeMb)} free`], ["Free storage", size(d.diskFreeMb)], ["Screen", [].concat(d.screens || []).join(", ")], ["HDR", d.hdr], ["Plays by hardware", [].concat(d.decoders || []).join(", ")], ["Memory the app uses", d.appMb && `${size(d.appMb)} of ${size(d.appMostMb)}`],
+        ["App", [a.platform, a.version].filter(Boolean).join(" ")], ["Open for", a.openMinutes != null ? count(a.openMinutes, "minute") : null], ["History", a.history]]),
+      el("h3", {}, "Line"), facts([["Connection", d.link], ["Nachos server answers in", n.backendMs != null && `${n.backendMs} ms`]]),
+      (n.servers || []).length ? table(["Server", "Works", "Answers in", "Speed"], n.servers.map((s) => [`${s.name || ""} (${s.kind})`, s.ok ? "Yes" : `No: ${s.problem || "?"}`, `${s.ms} ms`, s.mbps ? `${s.mbps} Mbit/s` : n.measured ? "Couldn't be measured" : "Measured when you ask for a report"])) : el("p", { class: "muted small" }, "No media server on this device."),
+      el("h3", {}, "Last playbacks"), (r.plays || []).length ? table(["When", "What", "File", "Started in", "Stopped to load", "Played", "Problem"], r.plays.map((x) => [fmtDate(x.at), `${DEVICE_KIND[x.kind] || x.kind}${x.place ? ` · ${x.place}` : ""}`,
+        [x.height && `${x.height}p`, x.codec, x.kbps && `${(x.kbps / 1000).toFixed(1)} Mbit/s`, x.decoder].filter(Boolean).join(" · "), x.startMs != null ? `${(x.startMs / 1000).toFixed(1)} s` : "Didn't start", x.waits ? `${count(x.waits, "time")}, ${((x.waitMs || 0) / 1000).toFixed(0)} s` : "No", x.watchedSec != null ? `${Math.round(x.watchedSec / 60)} min` : null, x.problem])) : el("p", { class: "muted small" }, "Nothing was played since the app was opened."),
+      errorsPart(),
+      el("details", {}, el("summary", {}, "The app's own notes and settings"), el("pre", { style: "white-space:pre-wrap; font-size:12px" }, [JSON.stringify(r.settings || {}), ...(r.perf || []), ...(r.notes || [])].join("\n"))));
+  };
+  const errorsPart = () => el("div", {}, el("h3", {}, "Errors this device reported"), errors.length ? table(["When", "Code", "Details"], errors.slice(0, 20).map((e) => [fmtDate(e.at), e.code, e.message])) : el("p", { class: "muted small" }, "None."));
+  const load = async () => {
+    [reports, errors] = await Promise.all([rest.get("nachos_device_reports", `account_id=eq.${p.user_id}&device_id=eq.${encodeURIComponent(device.device_id)}&order=at.desc`),
+      rest.get("nachos_device_errors", `account_id=eq.${p.user_id}&device_id=eq.${encodeURIComponent(device.device_id)}&order=at.desc&limit=30`)]);
+    const why = { start: "app opened", playback: "after a problem", asked: "you asked", person: "sent by the person" };
+    pick.replaceChildren(...reports.map((x) => el("option", { value: String(x.id) }, `${fmtDate(x.at)} · ${why[x.reason] || x.reason}`)));
+    show();
+  };
+  pick.onchange = show;
+  const ask = el("button", { type: "button", class: "primary", onclick: async () => {
+    const before = reports[0]?.id; ask.disabled = true;
+    try {
+      await rpc("nachos_admin_ask_report", { p_device: device.id });
+      const until = Date.now() + 180000; ask.textContent = "Waiting for the device…";
+      clearInterval(waiting);
+      waiting = setInterval(async () => {
+        try { await load(); } catch { /* next time */ }
+        const came = reports[0] && reports[0].id !== before;
+        if (!came && Date.now() < until) return;
+        clearInterval(waiting); ask.disabled = false; ask.textContent = "Ask for a new report";
+        toast(came ? "A new report came." : "No answer yet. It comes the next time Nachos is open on that device.", !came);
+      }, 5000);
+    } catch (e) { ask.disabled = false; toast(msg(e), true); }
+  } }, "Ask for a new report");
+  const copy = el("button", { type: "button", onclick: async () => {
+    const at = reports.find((x) => String(x.id) === pick.value) || reports[0];
+    const text = ["Nachos device report", `Device: ${device.model || "?"}, app ${device.app_version || "?"}, last seen ${device.last_seen}`, `Dashboard ${DASHBOARD_VERSION}`, at ? `Report of ${at.at} (${at.reason})` : "No report yet",
+      ...(at ? ["", "Findings:", ...findings(at.report, errors).map(([k, t]) => `- [${k}] ${t}`), "", "```json", JSON.stringify(at.report, null, 1), "```"] : []), "", "Errors:", ...(errors.length ? errors.map((e) => `${e.at} ${e.code} ${e.message || ""}`) : ["none"])].join("\n");
+    try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in the chat with Claude."); }
+    catch { const t = el("textarea", { style: "width:100%; height:200px" }); t.value = text; body.prepend(t); t.select(); toast("Copy the marked text.", true); }
+  } }, "Copy for Claude");
+  f.replaceChildren(el("div", { class: "row" }, el("h2", { style: "margin:0" }, device.model || "Device"), el("span", { class: "spacer" }), pick), el("div", { class: "row", style: "margin-top:10px" }, ask, copy, el("span", { class: "spacer" }), el("button", { type: "button", onclick: close }, "Close")),
+    el("p", { class: "muted small" }, "No titles, channels, addresses or passwords are in a report. A device answers within about two minutes while Nachos is open on it."), body);
+  $("dlg").classList.add("wide"); $("dlg").showModal();
+  try { await load(); } catch (e) { body.replaceChildren(/nachos_device_reports|404|PGRST205/i.test(e.message) ? needs36() : el("p", { class: "note" }, msg(e))); }
 }
 
 /** How much each profile has, so it's clear whether what was watched arrived. Numbers only, no titles. */
@@ -712,7 +836,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v36";
+const DASHBOARD_VERSION = "v37";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
