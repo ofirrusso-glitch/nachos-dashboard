@@ -317,7 +317,7 @@ $("loginForm").addEventListener("submit", async (e) => {
 });
 function signOutLocal() { auth = null; sessionStorage.removeItem(SESSION_KEY); }
 $("logoutBtn").addEventListener("click", async () => {
-  try { await request("POST", "/auth/v1/logout"); } catch { /* already gone */ }
+  try { await request("POST", "/auth/v1/logout?scope=local"); } catch { /* already gone */ }
   signOutLocal(); location.reload();
 });
 document.querySelectorAll("button.tab").forEach((b) => b.addEventListener("click", () => {
@@ -406,7 +406,7 @@ async function renderPerson() {
   main.append(el("h3", {}, "Details"),
     el("div", { class: "grid3" },
       el("div", {}, el("label", {}, "Display name"), el("input", { value: form.display_name, oninput: (e) => (form.display_name = e.target.value) })),
-      el("div", {}, el("label", {}, "Devices allowed"), el("input", { type: "number", min: 1, max: 10, value: form.max_devices, oninput: (e) => (form.max_devices = Number(e.target.value)) })),
+      el("div", {}, el("label", {}, "Devices allowed"), el("input", { type: "number", min: 1, step: 1, value: form.max_devices, oninput: (e) => (form.max_devices = Number(e.target.value)) })),
       el("div", {}, el("label", {}, "Access until (empty = no end)"), el("input", { type: "date", value: form.expires_at, oninput: (e) => (form.expires_at = e.target.value) }))),
     el("div", { class: "grid2" },
       el("div", {}, el("label", {}, "App language"), (() => { const s = el("select", { onchange: (e) => (form.language = e.target.value) },
@@ -415,7 +415,7 @@ async function renderPerson() {
     el("div", { class: "row", style: "margin-top:12px" },
       el("button", { class: "primary", onclick: () => run(async () => {
         await rest.update("nachos_accounts", `user_id=eq.${p.user_id}`, {
-          display_name: form.display_name, max_devices: Math.min(10, Math.max(1, form.max_devices || 1)),
+          display_name: form.display_name, max_devices: deviceLimit(form.max_devices),
           expires_at: form.expires_at ? new Date(form.expires_at + "T23:59:59").toISOString() : null, language: form.language, notes: form.notes });
         await reload();
       }, "Saved.") }, "Save details"),
@@ -706,6 +706,12 @@ function randomPassword() {
   const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const v = crypto.getRandomValues(new Uint32Array(12)); return Array.from(v, (x) => a[x % a.length]).join("");
 }
+// Any whole number from 1 up: how many devices one person may use.
+function deviceLimit(value) {
+  const n = Math.floor(Number(value));
+  if (!(n >= 1 && n <= 1e6)) throw new Error("Devices allowed must be a whole number, 1 or more.");
+  return n;
+}
 function newPerson() {
   const pw = randomPassword();
   dialog("New person", [["username", "Sign-in name (lowercase, e.g. dana)"], ["displayName", "Display name"], ["password", "Password (give this to them)", "text", pw],
@@ -713,7 +719,7 @@ function newPerson() {
     ["language", "App language", "select", { value: "he", options: [["he", "Hebrew"], ["en", "English"]] }]],
     async (v) => {
       const r = await fn("admin_create_user", { username: v.username, displayName: v.displayName || v.username, password: v.password,
-        maxDevices: Number(v.maxDevices) || 2, expiresAt: v.expiresAt ? new Date(v.expiresAt + "T23:59:59").toISOString() : null, language: v.language });
+        maxDevices: deviceLimit(v.maxDevices), expiresAt: v.expiresAt ? new Date(v.expiresAt + "T23:59:59").toISOString() : null, language: v.language });
       toast(`Created ${r.username}. Assign their sources next.`);
       await reload(); selected = people.find((p) => p.user_id === r.userId) || null; render();
     }, el("p", { class: "muted small" }, "They sign in with the name and password only. Write the password down now; it is not shown again."));
@@ -836,7 +842,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v37";
+const DASHBOARD_VERSION = "v40";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -849,7 +855,7 @@ async function loadSettings() {
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
 // (telegram didn't change since v25.)
-const EXPECTED_FUNCTIONS = { nachos: "v34", subtitles: "v33", telegram: "v25" };
+const EXPECTED_FUNCTIONS = { nachos: "v36", subtitles: "v34", telegram: "v25" };
 function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
