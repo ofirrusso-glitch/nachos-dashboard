@@ -220,6 +220,7 @@ const MESSAGES = {
   API_ID_INVALID: "Telegram doesn't know this api_id and api_hash. Copy both again from my.telegram.org.",
   server_error: "Something went wrong on the server. Try again.", server_login_rejected: "The media server refused the saved user name or password.",
   server_redirects: "The media server address redirects; use the final address.", server_unreachable: "The media server can't be reached from the internet.",
+  server_busy: "Supabase didn't answer. Try again in a minute.",
   unknown_action: "The deployed function is older than this dashboard. Redeploy it (Settings shows which).",
   settings_unreadable: "The database didn't return the settings: this account isn't an admin in this project, or the settings row is missing. Run 01_nachos_schema.sql again in the SQL Editor.",
   picture_unavailable: "TMDB didn't give this picture. Choose another artwork.", picture_too_big: "This picture is too large. Choose another artwork.", addon_unknown: "the address of this add-on is missing", addon_unreachable: "The add-on didn't answer. Check the address, or try again later.", addon_refused: "The add-on refused the address (an old or changed link?). Copy its install link again.",
@@ -233,10 +234,16 @@ const MESSAGES = {
 const msg = (e) => MESSAGES[e?.message] || e?.message || "Something went wrong.";
 
 // ───────────── API ─────────────
-async function refreshIfNeeded() {
+// Requests that go out together share one renewal; and only a refused sign-in ends it, not a server that is busy.
+let renewing = null;
+function refreshIfNeeded() {
   if (!auth || Date.now() < auth.expiresAt - 60_000) return;
+  return renewing ||= renew().finally(() => { renewing = null; });
+}
+async function renew() {
   const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
     method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: auth.refresh }) });
+  if (r.status >= 500 || r.status === 429) throw new Error("server_busy");
   if (!r.ok) { signOutLocal(); throw new Error("Session expired. Sign in again."); }
   const s = await r.json();
   setAuth(s, auth.email);
@@ -705,7 +712,7 @@ async function renderProfiles(p, box) {
 // One copy of the settings for every tab, read again whenever a tab opens and after each save,
 // so a key added in Settings is used by the Home and Subtitles tabs straight away.
 let settingsCache = null;
-const DASHBOARD_VERSION = "v34";
+const DASHBOARD_VERSION = "v36";
 $("dashVersion").textContent = "Dashboard " + DASHBOARD_VERSION;
 async function loadSettings() {
   const rows = await rest.get("nachos_settings", "id=eq.1");
@@ -718,7 +725,7 @@ async function loadSettings() {
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
 // (telegram didn't change since v25.)
-const EXPECTED_FUNCTIONS = { nachos: "v33", subtitles: "v31", telegram: "v25" };
+const EXPECTED_FUNCTIONS = { nachos: "v34", subtitles: "v33", telegram: "v25" };
 function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
@@ -735,6 +742,89 @@ function functionsBox(done) {
     }
   };
   Promise.all([one("nachos"), one("subtitles"), one("telegram")]).then(() => done?.(box.querySelectorAll(".badge:not(.ok)").length));
+  return box;
+}
+
+/** Looks at the server from outside and from inside, and says in plain words what needs doing. */
+async function systemCheck() {
+  const rows = [], add = (kind, name, text) => rows.push([kind, name, text]);
+  // As a stranger: only the key every copy of the app holds, and a harmless question ("may this name try to sign in?").
+  const outside = await fetch(`${cfg.url}/rest/v1/rpc/nachos_login_allowed`, { method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" }, body: '{"p_username":"nachos-check"}' }).catch(() => null);
+  if (!outside || outside.status >= 500) add("warn", "Server functions", "Could not be checked now.");
+  else if (outside.ok) add("off", "Server functions", "OPEN: people outside can call functions meant only for the server. Run nachos-update-34.sql in Supabase → SQL Editor.");
+  else add("ok", "Server functions", "Closed to people outside");
+  const signup = await fetch(`${cfg.url}/auth/v1/settings`, { headers: { apikey: cfg.key } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (signup) add(signup.disable_signup ? "ok" : "off", "New accounts", signup.disable_signup ? "Only you can make them" : "Anyone can sign up by themselves. Supabase → Authentication → Sign In / Providers → turn off \"Allow new users to sign up\".");
+  let h = null;
+  try { h = await rpc("nachos_admin_health"); }
+  catch (e) { add("warn", "Database", /find the function|does not exist|schema cache/i.test(e.message) ? "Update 34 hasn't been run yet." : msg(e)); }
+  if (h) {
+    add("ok", "Database", `Version ${h.schema}`);
+    if (h.open_functions.length || h.open_tables.length) add("off", "Permissions", `Too open: ${[...h.open_functions, ...h.open_tables].join(", ")}`);
+    const full = h.database_mb / 500;
+    add(full > 0.85 ? "off" : full > 0.6 ? "warn" : "ok", "Room in the database", `${h.database_mb} MB of 500 MB. Largest: ${h.biggest.slice(0, 3).map((x) => `${x.table.replace("nachos_", "").replaceAll("_", " ")} ${x.mb} MB`).join(", ")}`);
+    add(h.jobs === null || h.jobs.length < 2 || h.expired_subtitles > 0 ? "warn" : "ok", "Daily jobs", h.jobs === null ? "Off: old downloads aren't cleaned up. Run 03_keep_alive.sql once." : h.jobs.length < 2 ? "One is missing. Run 03_keep_alive.sql once." : h.expired_subtitles > 0 ? `On, but ${h.expired_subtitles} old downloads are still there` : "On");
+    add(h.errors_24h > 20 ? "warn" : "ok", "Problems the apps reported today", String(h.errors_24h));
+  }
+  return rows;
+}
+function systemBox(done) {
+  const list = el("div"), draw = async () => {
+    list.replaceChildren(el("p", { class: "muted small" }, "Checking…"));
+    const rows = await systemCheck().catch((e) => [["off", "Check", msg(e)]]);
+    list.replaceChildren(el("table", {}, ...rows.map(([kind, name, text]) => el("tr", {}, el("td", {}, name), el("td", {}, el("span", { class: "badge " + kind }, kind === "ok" ? "OK" : kind === "warn" ? "Look" : "Fix")), el("td", {}, text)))));
+    done?.(rows.filter(([k]) => k === "off").length, rows.filter(([k]) => k === "warn").length);
+  };
+  draw();
+  return el("div", {}, list, el("div", { class: "row", style: "margin-top:10px" }, el("button", { onclick: draw }, "Check again")));
+}
+/** What the owner set up here, as a file. No passwords, no keys, nobody's history. */
+async function downloadBackup() {
+  const pick = (rows, ...drop) => (rows || []).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !/secret|_key$|api_hash/.test(k) && !drop.includes(k))));
+  const order = { nachos_accounts: "username.asc", nachos_sources: "name.asc", nachos_assignments: "created_at.asc", nachos_preferences: "account_id.asc", nachos_profiles: "account_id.asc,profile_id.asc", nachos_settings: "id.asc", nachos_posters: "created_at.asc" };
+  const out = { made: new Date().toISOString(), dashboard: DASHBOARD_VERSION, tables: {} };
+  for (const [table, by] of Object.entries(order)) {
+    const all = [];
+    for (let from = 0; ; from += 1000) { const some = await rest.get(table, `order=${by}&limit=1000&offset=${from}`); all.push(...some); if (some.length < 1000) break; }
+    out.tables[table] = pick(all);
+  }
+  const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" })), download: `nachos-settings-${out.made.slice(0, 10)}.json` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+const HISTORY_TABLES = ["nachos_watch", "nachos_saved", "nachos_taste", "nachos_profile_settings"];
+/** What was watched, saved and liked, page by page, into one file on this computer. */
+async function downloadHistory(tell) {
+  const out = { kind: "nachos-history", made: new Date().toISOString(), tables: {} };
+  let n = 0;
+  for (const table of HISTORY_TABLES) {
+    out.tables[table] = [];
+    for (let after = 0; after !== null; ) {
+      const page = await rpc("nachos_admin_history_export", { p_table: table, p_after: after });
+      out.tables[table].push(...page.items); n += page.items.length; tell(`${n} so far…`);
+      after = page.next ?? null;
+    }
+  }
+  const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(out)], { type: "application/json" })), download: `nachos-history-${out.made.slice(0, 10)}.json` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  localStorage.setItem("nachosHistoryBackup", out.made);
+  return n;
+}
+async function restoreHistory(file, tell) {
+  const o = JSON.parse(await file.text());
+  if (o?.kind !== "nachos-history") throw new Error("This isn't a Nachos history file.");
+  let n = 0;
+  for (const table of HISTORY_TABLES) for (let i = 0, all = o.tables?.[table] || []; i < all.length; i += 500) { n += await rpc("nachos_admin_history_restore", { p_table: table, p_items: all.slice(i, i + 500) }); tell(`${n} brought back…`); }
+  return n;
+}
+function historySection() {
+  const last = localStorage.getItem("nachosHistoryBackup"), days = last ? Math.floor((Date.now() - Date.parse(last)) / 86400_000) : null;
+  const said = el("span", { class: "muted small" }), tell = (t) => { said.textContent = t; };
+  const state = (d) => (d === null ? ["warn", "Never saved here"] : d > 14 ? ["warn", `Saved ${d} days ago`] : ["ok", d ? `Saved ${d} ${d === 1 ? "day" : "days"} ago` : "Saved today"]);
+  const file = el("input", { type: "file", accept: ".json,application/json", style: "display:none", onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f && confirm("Bring back what is in this file? Newer marks stay as they are, and nothing is deleted.")) run(async () => { tell(`${await restoreHistory(f, tell)} brought back.`); }, "Done."); } });
+  const box = settingSection("Watch history backup", "What was watched, saved and liked", state(days),
+    el("p", { class: "muted small" }, "Saves everyone's history, lists, likes and playback settings to a file on this computer. It holds the names of what people watched, so keep it private. Once every two weeks is enough."),
+    el("div", { class: "row" }, el("button", { onclick: () => run(async () => { tell(`${await downloadHistory(tell)} saved.`); box.state(state(0)); }, "Saved to your Downloads.") }, "Download the file"), el("button", { onclick: () => file.click() }, "Bring back from a file"), file, said));
   return box;
 }
 
@@ -827,6 +917,11 @@ async function renderSettings() {
   // ── Technical: only after an update, or when something is wrong ──
   const versions = settingSection("Versions", "What is deployed on the server", ["", "Checking…"], el("p", { class: "muted small" }, `This dashboard is ${DASHBOARD_VERSION}. An older server function is the usual cause of odd errors: deploy it again from the latest backend zip.`));
   versions.append(functionsBox((old) => { versions.state(old ? ["warn", `${count(old, "function")} to update`] : ["ok", "Up to date"]); if (old) versions.open = true; }));
+  const system = settingSection("System check", "Safety, room and daily jobs", ["", "Checking…"]);
+  system.append(systemBox((bad, look) => { system.state(bad ? ["off", `${count(bad, "thing")} to fix`] : look ? ["warn", `${count(look, "thing")} to look at`] : ["ok", "All good"]); if (bad) system.open = true; }));
+  const backup = settingSection("Settings backup", "A file with everything you set up here", null,
+    el("p", { class: "muted small" }, "Supabase's free plan keeps no backups. This saves people, profiles, sources, Home, collections and posters. It holds no passwords, no keys and nobody's watch history; those can't be brought back from it."),
+    el("div", { class: "row" }, el("button", { onclick: () => run(downloadBackup, "Saved to your Downloads.") }, "Download the file")));
   const link = el("input", { value: st.link_page || "", dir: "ltr", placeholder: "https://<you>.github.io/nachos-android/link.html" });
   const linkState = (page) => ["", page ? "Your own page" : "Built in"];
   const qr = settingSection("QR sign-in page", "What a phone opens when it scans a TV's code", linkState(st.link_page),
@@ -843,7 +938,7 @@ async function renderSettings() {
     part("Look", "What everyone sees. The poster design has its own page: Posters."), pictures,
     part("Movies and shows", "Where titles, lists and extra shows come from."), movieData, tvdb, lists, israel, streamgram,
     part("Subtitles", "Where Hebrew subtitles come from. What each title gets is in the Subtitles tab."), ai, subszone, telegram,
-    part("Technical", "Needed only after an update, or when something doesn't work."), versions, qr].filter(Boolean));
+    part("Technical", "Needed only after an update, or when something doesn't work."), system, versions, backup, historySection(), qr].filter(Boolean));
 }
 
 // ───────────── Collections and Home (v10) ─────────────
@@ -1577,7 +1672,10 @@ function shownName(f, lang = homeLang) {
   const own = f.titles?.[lang]?.trim();
   if (own) return own;
   const title = f.title || "";
-  return lang === "he" ? hebrewFor(title) || title : title;   // as the apps: a Hebrew-only name stays Hebrew in English
+  if (lang === "he") return hebrewFor(title) || title;
+  if (!/[\u0590-\u05ff]/.test(title)) return title;
+  const known = Object.entries(HE_WORDS).find(([, he]) => he === title.trim())?.[0];
+  return f.titles?.en?.trim() || (known ? known.replace(/^./, (c) => c.toUpperCase()) : title);
 }
 /** The poster the apps draw for this card; null when they show the card's own picture instead. */
 function nachosPoster(f) {
