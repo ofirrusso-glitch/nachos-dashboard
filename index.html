@@ -2667,7 +2667,8 @@ async function openLibraryTitle(x) {
 async function renderSubtitles() {
   const main = $("main"); main.replaceChildren(el("h1", {}, "Subtitles"));
   // No TMDB key (or the settings can't be read)? Said here, with a box to paste the key.
-  main.append(await tmdbKeyBox(), libraryPanel(), el("h2", {}, "One title"));
+  // (No "Whole library" scan here: kept subtitles for thousands of films filled the database. They are looked up when a title is opened.)
+  main.append(await tmdbKeyBox(), el("h2", {}, "One title"));
   const q = el("input", { placeholder: "Movie or show name", style: "flex:1" });
   const found = el("div");
   const go = async () => {
