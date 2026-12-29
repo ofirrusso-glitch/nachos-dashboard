@@ -855,7 +855,7 @@ async function loadSettings() {
 
 /** Which version of each server function is deployed: an old one is the usual cause of odd errors. */
 // (telegram didn't change since v25.)
-const EXPECTED_FUNCTIONS = { nachos: "v36", subtitles: "v34", telegram: "v25" };
+const EXPECTED_FUNCTIONS = { nachos: "v36", subtitles: "v35", telegram: "v25" };
 function functionsBox(done) {
   const box = el("div", { class: "row" });
   const one = async (name) => {
@@ -3058,7 +3058,8 @@ function avatarsBox(st) {
     el("div", { class: "row" }, pick, el("button", { class: "primary", onclick: () => run(async () => {
       const files = [...pick.files].filter((f) => /\.(webp|png|jpe?g)$/i.test(f.name));
       if (!files.length) throw new Error("Choose a folder with pictures first.");
-      const list = [];
+      // The pictures already in use stay; one with the same group and name is replaced.
+      const list = have.slice();
       for (const [i, f] of files.entries()) {
         const parts = (f.webkitRelativePath || f.name).split("/");
         const group = (parts.length > 2 ? parts[parts.length - 2] : "pictures").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "pictures";
@@ -3070,12 +3071,13 @@ function avatarsBox(st) {
         // #9 The extension is part of the id, so cat.png and cat.webp in one folder stay two pictures.
         const ext = f.name.split(".").pop().toLowerCase();
         if (list.some((x) => x.path === path)) continue;
+        if (list.length >= 1000) throw new Error("There is room for 1,000 pictures. Remove some first.");
         list.push({ id: `p_${group}_${base}_${ext}`.slice(0, 80), name: base.replace(/_/g, " "), category: AVATAR_GROUPS[group] || group, path });
       }
       await rest.update("nachos_settings", "id=eq.1", { avatars: list });
       status.textContent = "";
       renderSettings();
-    }, "Pictures saved. The TVs show them after their next start.") }, "Upload and use"),
+    }, "Pictures saved. The TVs show them after their next start.") }, have.length ? "Add these pictures" : "Upload and use"),
       have.length ? el("button", { onclick: () => run(async () => {
         if (!confirm("Go back to the app's own pictures? (The uploaded files stay in storage.)")) return;
         await rest.update("nachos_settings", "id=eq.1", { avatars: [] });
