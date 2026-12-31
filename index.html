@@ -1966,6 +1966,21 @@ function collectionsSection() {
     own.length ? el("p", { class: "small", id: "placement" }, placedAny ? "Placed by you: only the collections in the rows above are on Home, exactly there." : "Not placed yet: every collection is on Home, spread between the rows automatically.",
       placedAny ? null : el("button", { style: "margin-inline-start:10px", onclick: () => { placeAll(); drawHome(); } }, "Place them myself")) : null);
   for (const c of own) box.append(collectionCard(c));
+  // The apps' own collections, listed too, so each can be put on Home or taken off and then dragged to its place.
+  for (const [id, name] of BUILTIN_COLLECTIONS) {
+    const row = homeState.draft.rows.find((r) => r.type === "collection" && r.id === id);
+    const onHome = placedAny ? !!row && !row.hidden : !own.length;
+    box.append(el("div", { class: "card", id: "col-" + id }, el("div", { class: "row" }, el("strong", {}, name), el("span", { class: "badge" }, "Built-in"),
+      el("span", { class: "badge " + (onHome ? "ok" : "") }, onHome ? "On Home" : "Not on Home"),
+      el("button", { onclick: () => {
+        placeAll();
+        const now = homeState.draft.rows.find((r) => r.type === "collection" && r.id === id);
+        if (onHome) { if (now) now.hidden = true; }
+        else if (now) now.hidden = false;
+        else homeState.draft.rows.push({ key: newKey(), type: "collection", id, title: "", hidden: false });
+        drawHome();
+      } }, onHome ? "Take off Home" : "Put on Home"))));
+  }
   const importBox = el("div", { id: "importBox" });
   const file = el("input", { type: "file", id: "importFile", accept: ".json,.txt,application/json", style: "display:none" });
   file.onchange = () => run(async () => { const f = file.files[0]; if (f) { const r = readImport(await f.text()); file.value = ""; drawImport(importBox, r, f.name); } });
